@@ -1,0 +1,5 @@
+Company and fund issuer marks identify their respective owners.
+US stock artwork, including Berkshire Hathaway and Invesco, from us-stock-logos 1.0.1 (see STOCK-LOGOS-LICENSE.txt).
+Google, Microsoft, Broadcom, Visa, TSMC and Bitcoin from logoapi 0.3.3 (see LOGOAPI-NOTICE.txt).
+NVIDIA and Vanguard via logoapi.sh/ticker/NVDA.svg and logoapi.sh/ticker/VOO.svg.
+VanEck wordmark from https://www.vaneck.com.au/.

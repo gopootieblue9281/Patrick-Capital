@@ -1,0 +1,178 @@
+/* Analysis views use the same theme, card rhythm and tab controls as the overview. */
+.vRoot{--vg:21px;--pad:26px;gap:var(--vg)}
+.vRoot .rxSwitch{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:530px}
+.vRoot .rxSwitch button{min-height:39px;white-space:nowrap}
+.vGrid,.vSide{display:grid;gap:var(--vg);align-items:start;grid-template-columns:minmax(0,1fr);min-width:0}
+.vGrid{grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);animation:lift .24s var(--e)}
+.vRiskGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vRoot .module{padding:var(--pad);gap:17px;min-width:0}
+.vRoot .module>small,.vRoot .vHead small{color:var(--second);font-size:.875rem}
+.vRoot .rxExplain{margin-top:0}
+.vRoot .rxExplain summary,.vRoot .benchMethod summary{min-height:26px;font-weight:500}
+.vRoot .rxFold{min-height:30px}
+.vRoot .rxFold,.vRoot .textButton{font-size:.9rem}
+.vRoot .logo{width:32px;height:32px}
+.vHead{gap:6px;flex-wrap:wrap}
+.vBig{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
+.vBig strong{font-size:clamp(1.85rem,3.1vw,2.4rem);font-weight:650;letter-spacing:-.045em;line-height:1.14;overflow-wrap:anywhere}
+.vBig b{font-size:1rem}
+.vBig b.up,.vBig b.down{padding:3px 8px;border-radius:8px;background:var(--pos)}
+.vBig b.down{background:var(--neg)}
+.vBig small{color:var(--second);font-size:.9rem}
+.vRoot .benchmark{gap:15px}
+.vRoot .benchmark .benchControls .seg{flex:1;min-width:min(100%,240px)}
+.vRoot .benchControls button{flex:1;padding:8px 3px}
+.vRoot .benchResults{padding:0}
+.vRoot .benchDates b{font-weight:450;font-size:.875rem}
+.vRoot .benchResults strong{font-size:clamp(1.17rem,2vw,1.65rem)}
+.vRoot .benchTouch{height:clamp(157px,15vw,210px)}
+.vRoot .benchResults small{font-size:.8125rem;text-wrap:wrap}
+.vRoot .benchmark .sp{--stroke:#528add}
+.vRoot .benchmark .ndx{--stroke:#e69a3f}
+.vRoot .benchTitle h2,.vRoot .vHead h2{white-space:nowrap}
+.vRoot .vDaily,.vRoot .benchmark,.vRoot .vExtra,.vRoot .vHeat{align-self:stretch}
+.vRoot .vDaily .rxExplain,.vRoot .vHeat .rxExplain,.vRoot .benchmark .benchMethod{margin-top:auto}
+.vToday{display:flex;align-items:center;justify-content:flex-start;gap:10px;font-size:.875rem;order:2;color:var(--second);margin-top:6px;line-height:1.35;min-height:26px;flex-wrap:wrap}
+.vToday span:last-child{font-size:.845rem;color:var(--green);margin-left:3px}
+.vToday:hover span:last-child{text-decoration:underline}
+.vToday b{font-size:.96rem}
+.vToday span:not(:first-child,:last-child){font-weight:560}
+.vRoot .vDaily,.vRoot .vFold{scroll-margin-top:100px}
+.vOverview:has(.vExtra details[open]) .vHeat{align-self:start}
+.vRoot .vCursor{color:var(--green);font-weight:600}
+@media(min-width:631px){.balance .vToday{order:0}}
+.vEmpty{display:grid;justify-items:center;gap:10px;text-align:center;margin:auto 0;padding:25px 14px;color:var(--second);background:var(--sub);border-radius:16px}
+.vEmpty svg{color:var(--green)}
+.vEmpty small,.vNote{max-width:27em;line-height:1.65}
+.vDailyLabel{padding-top:15px;border-top:1px solid var(--divider);font-size:.95rem;gap:8px;margin-top:1px}
+.vMover,.vAgeRow,.vTopRow{display:grid;grid-template-columns:auto minmax(58px,.7fr) minmax(50px,1fr) minmax(86px,auto);gap:10px;align-items:center;min-width:0;font-size:.94rem}
+.vMover{height:46px}
+.vContributions{display:grid;grid-template-columns:minmax(0,1fr);margin:-10px 0 0}
+.vMover b,.vAgeRow b,.vTopRow b{overflow-wrap:anywhere}
+.vMover b:last-child,.vAgeRow b:last-child,.vTopRow b:last-child{text-align:right}
+.vDiverge{position:relative;height:9px}
+.vDiverge:before{content:"";position:absolute;left:50%;top:-9px;height:27px;width:1px;background:var(--border)}
+.vDiverge i{position:absolute;height:100%;border-radius:6px;background:currentColor}
+.vRoot .vHeat{gap:15px}
+.vCalendar{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.vCalendar button{display:grid;place-content:center;gap:5px;min-width:0;padding:13px 2px;background:var(--sub);border-radius:13px;font-size:1rem;outline-offset:1px}
+.vCalendar button[aria-pressed=true]{box-shadow:inset 0 0 0 1.6px var(--green)}
+.vCalendar button:hover{outline:1px solid var(--green)}
+.vCalendar button span,.vReadout small{font-size:.875rem;color:var(--second)}
+.vCalendar button b{letter-spacing:-.025em;overflow-wrap:anywhere}
+.vReadout{display:flex;flex-wrap:wrap;gap:3px 8px;justify-content:space-between;min-height:24px;align-items:center}
+.vHeat .options{width:max-content;max-height:225px;overflow:auto}
+.vRoot .vExtra{gap:0}
+.vExtra>h2{margin-bottom:11px}
+.vFold{min-width:0}
+.vExtra>.vFold{border-top:1px solid var(--divider)}
+.vExtra>.vFold:first-of-type{border-top:0}
+.vFold>summary{list-style:none;display:flex;gap:10px;align-items:center;cursor:pointer;padding:18px 0;min-height:55px;font-weight:550}
+.vFold>summary::-webkit-details-marker{display:none}
+.vFold>summary small{margin-left:auto;font-weight:400;font-size:.875rem}
+.vFold>summary svg{color:var(--muted);transition:transform .22s}
+.vFold[open]>summary svg{transform:rotate(180deg)}
+.vFold>summary:hover,.vFold[open]>summary{color:var(--green)}
+.vFold>.module,.vFold>.annualCard{min-width:0;padding:5px 0 19px;box-shadow:none;border:0;border-radius:0}
+.vFold>.annualCard .annualBody{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.vFold>.annualCard .annualLead{display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.vFold>.annualCard .annualSplit button{padding:6px}
+.vFold>.annualCard .annualSplit b{font-size:.96rem}
+.vFold>.annualCard .annualHeader h2,.vFold>.rxRank h2,.vFold>.income>div:first-child{display:none}
+.vFold>.annualCard .annualHeader{justify-content:flex-end}
+.vFold .rxRankRow{grid-template-columns:minmax(0,1fr);gap:6px}
+.vFold .rxModes{align-self:stretch;min-width:0}
+.vFold .incomeGrid{grid-template-columns:minmax(0,1fr)}
+.vFold .incomeGrid button{padding:12px}
+.vFold .pfBox .seg{max-width:100%}
+.vFold .pfBox .seg button{min-width:0;padding-inline:4px}
+.vStress,.vFunds{padding:0 var(--pad)}
+.vStress>summary,.vFunds>summary{padding:22px 0;font-size:1.1rem;font-weight:630}
+.vCompany{display:flex;align-items:center;gap:14px;width:100%;padding:15px 0;text-align:left;border-bottom:1px solid var(--divider)}
+.vCompany:hover{color:var(--green)}
+.vCompanyInfo{flex:1;min-width:0}
+.vCompanyData{display:grid;grid-template-columns:minmax(0,1fr) auto 4.6em;align-items:baseline;gap:12px}
+.vCompanyData b{overflow-wrap:anywhere}
+.vCompanyData span{color:var(--second);font-size:.935rem}
+.vCompanyData b:last-child{text-align:right}
+.vCompany .bar{height:6px}
+.vCompany .bar i{border-radius:0;background:var(--green)}
+.vCompany .bar i+i{background:var(--indirect)!important}
+.vAgeRow{grid-template-columns:auto minmax(51px,1fr) auto minmax(57px,auto);min-height:54px;border-bottom:1px solid var(--divider)}
+.vAgeRow:last-child{border:0}
+.vAgeRow small,.vTopRow small{font-size:.875rem;color:var(--second)}
+.vRoot .vTop{gap:14px}
+.vTop .vBig strong{color:var(--green)}
+.vTopRail{display:flex;gap:1px;height:12px;overflow:hidden;border-radius:8px;background:var(--sub)}
+.vTopRow{grid-template-columns:10px minmax(0,1fr) auto 4.6em}
+.vTopRow i{width:10px;height:10px;border-radius:50%}
+.vValley{color:var(--down);position:relative;height:78px;border-top:1px dashed var(--border);margin-bottom:-11px}
+.vValley svg{overflow:visible}
+.vValley i{background:currentColor;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);top:91%;position:absolute}
+.vPair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vPair div{padding:12px 16px;border-radius:13px;background:var(--sub)}
+.vPair b{font-size:1rem}
+.vRoot .vRiskGrid .rxFocus{padding:14px}
+.vRoot .rxHeading button{color:var(--green)}
+.vChecks .modHead h2{margin-right:auto}
+.vChecks .pcCheck .textButton{padding-bottom:12px}
+.vChecks .secondary.full{margin-top:22px}
+@media(max-width:1120px){
+ .vRoot{--pad:21px;--vg:18px}
+ .vGrid{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+}
+@media(max-width:925px){
+ .vGrid{grid-template-columns:minmax(0,1fr)}
+ .vGrid .vSide{display:contents}
+ .vRoot .rxSwitch{max-width:none}
+ .vRiskGrid .rxSector{grid-row:2}
+ .vRoot .vFold,.vRoot .vDaily{scroll-margin-top:82px}
+}
+@media(max-width:630px){
+ .vRoot{--pad:17px;--vg:15px}
+ .vRoot .module{gap:15px}
+ .vRoot .vExtra{gap:0}
+ .vRoot .benchDates{display:none}
+ .vRoot .benchTouch{height:142px}
+ .vRoot .benchChart>.flex{margin-top:10px}
+ .vRoot .benchChart{margin-top:3px}
+ .vRoot .benchResults strong{font-size:clamp(1.04rem,4.8vw,1.4rem)}
+ .vRoot .benchResults{padding-bottom:5px;gap:8px}
+ .vRoot .benchResults small{font-size:.78rem}
+ .vRoot .benchControls .seg{width:100%}
+ .vRoot .benchTitle small{font-size:.81rem}
+ .vRoot .vFold>.module{gap:14px}
+ .vRoot .vHead small,.vDailyLabel small{font-size:.835rem}
+ .vFold>summary{padding:15px 0}
+ .vFold .annualSplit.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .vMover,.vAgeRow{gap:8px;font-size:.91rem}
+ .vMover{height:43px;grid-template-columns:auto minmax(50px,.7fr) minmax(32px,1fr) minmax(76px,auto)}
+ .vAgeRow small{font-size:.81rem}
+ .vRoot .logo{width:29px;height:29px}
+ .vCalendar{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .vCalendar button{gap:2px;font-size:.935rem;padding-block:9px}
+ .vCompany{gap:10px}
+ .vCompanyData{font-size:.92rem;gap:7px;grid-template-columns:minmax(0,1fr) auto 4.1em}
+ .vCompanyData span{font-size:.875rem}
+ .vHold .companyTools .stockQuery{width:57%}
+ .vPair div{padding:11px}
+ .vPair b{font-size:.91rem}
+ .vToday{gap:7px;font-size:.82rem;margin-top:3px}
+ .balance:has(.vToday){height:432px}
+ .balance:has(.vToday) .seg{margin-top:11px}
+}
+@media(max-width:365px){
+ .vRoot{--pad:14px}
+ .vRoot .seg button{font-size:.81rem;padding-inline:3px}
+ .vRoot .logo{width:25px;height:25px}
+ .vRoot .vAgeRow,.vRoot .vMover{gap:6px;font-size:.86rem}
+ .vRoot .vAgeRow small,.vFold summary small{font-size:.8rem}
+ .vRoot .vAgeRow{grid-template-columns:auto minmax(45px,1fr) auto minmax(50px,auto)}
+ .vToday{gap:6px}
+ .vCompanyData{font-size:.87rem}
+ .vCompanyData span{font-size:.83rem}
+ .vFold>summary{gap:5px;font-size:.93rem}
+ .vRoot .vExtra .annualSplit{grid-template-columns:1fr}
+ .vRoot .vExtra .annualSplit button{display:flex;justify-content:space-between;border:0}
+}
+.pastAge{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--divider);font-size:.9rem}.pastAge small{font-size:.8rem;color:var(--second)}.vClosedAge summary{color:var(--green)}

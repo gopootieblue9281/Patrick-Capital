@@ -1,0 +1,116 @@
+/* Shared interaction and type rhythm. No full-page layout animation on quote updates. */
+.rollMoney{font-variant-numeric:tabular-nums}
+.rollMoney>span{display:inline-block}
+.content{animation:lift .27s var(--e)}
+.trace,.archiveView>.plot,.peakRows,.mixChart,.simBasis{animation:chartIn .28s var(--e)}
+.wheel{animation:chartIn .27s var(--e)}
+button,summary{touch-action:manipulation}
+.seg button,.rxSwitch button{transition:background-color .16s,color .16s,box-shadow .16s}
+.modal[open]{animation:enterPanel .22s var(--e)}
+.modal::backdrop{animation:fade .18s var(--e)}
+.modal,.options,.archiveDates{scrollbar-width:thin;overscroll-behavior:contain}
+@keyframes enterPanel{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes selectTab{from{transform:translateY(1px)}to{transform:none}}
+/* Order preview */
+.simPrice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center}
+.simPrice .textButton{font-size:.875rem;min-height:30px}
+.simPrice .textButton:disabled{color:var(--muted);opacity:1}
+.simPrice input{width:100%;grid-column:1/-1;color:var(--ink)}
+.simPrice input::placeholder{opacity:1;color:var(--second)}
+.simForm>small,.simBasis small{font-size:.875rem;line-height:1.55;color:var(--second)}
+.simForm>.flex{min-width:0;flex-wrap:wrap;gap:6px}
+.simForm>.flex h2,.simBasis b{overflow-wrap:anywhere}
+.simBasis{display:grid;gap:10px;font-size:.923rem}
+.simBasis>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;color:var(--second)}
+.simBasis>div:first-child{padding-bottom:10px;border-bottom:1px solid var(--divider);font-weight:600;color:var(--title)}
+.simBasis>div:first-child b{font-size:1.3rem;color:var(--green);letter-spacing:-.025em}
+.simBasis b{font-weight:590;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.simBasis>div>span{flex:none}
+/* Historical allocation */
+.archiveView{display:grid;gap:18px;min-width:0}
+.archiveView>.seg{justify-self:end}
+.archiveView>.seg button,.peakCard .seg button{min-height:34px}
+.mixChart{min-width:0;font-size:.9rem;color:var(--second)}
+.mixBody{display:grid;grid-template-columns:39px minmax(0,1fr);gap:10px;padding:6px 2px 33px 0}
+.mixScale{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;margin-block:-8px;font-size:.8125rem;color:var(--muted)}
+.mixSurface{height:160px;position:relative;cursor:crosshair;touch-action:pan-y;user-select:none;outline-offset:4px}
+.mixSurface svg{display:block;border-radius:8px;background:var(--sub)}
+.mixSurface span{position:absolute;bottom:-25px;font-size:.8125rem;color:var(--muted);white-space:nowrap}
+.mixCursor{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);box-shadow:0 0 0 1px var(--card);transform:translateX(-50%);transition:left .15s var(--e);pointer-events:none}
+.mixCursor:before{content:"";position:absolute;width:8px;height:8px;border-radius:50%;top:-2px;left:50%;transform:translateX(-50%);background:var(--ink);box-shadow:0 0 0 2px var(--card)}
+.mixDate{display:flex;gap:6px 12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin:5px 0 12px}
+.mixDate b{color:var(--title)}
+.mixKey{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 24px}
+.mixKey div{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.mixKey i{width:9px;height:9px;border-radius:3px;flex:none}
+.mixKey b{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums}
+.mixNote{font-size:.875rem;margin-top:13px}
+.mixNote summary{cursor:pointer;min-height:30px;display:flex;align-items:center;color:var(--green);width:max-content}
+.mixNote summary:after{content:"＋";margin-left:4px}
+.mixNote[open] summary:after{content:"−"}
+.mixNote small{display:block;line-height:1.65}
+/* Asset-level price drawdowns */
+.peakCard>.flex{gap:10px;flex-wrap:wrap}
+.peakCard .seg button{padding-inline:13px}
+.peakRows{font-size:.935rem;font-variant-numeric:tabular-nums}
+.peakRows>div{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.87fr);gap:8px;align-items:center;text-align:right}
+.peakRows>div>:first-child{text-align:left}
+.peakLine{padding:12px 0;border-bottom:1px solid var(--divider);overflow-wrap:anywhere}
+.peakLine:last-child{border-bottom:0;padding-bottom:0}
+.peakLine>div{display:flex;align-items:center;gap:10px}
+.peakLine>div span{min-width:0}
+.peakLine small,.secPeaks small{display:block;font-size:.8125rem;color:var(--second);margin-top:3px;line-height:1.4}
+.peakHead{font-size:.85rem;color:var(--second)}
+.peakLine>span>i{display:block;height:4px;border-radius:4px;background:var(--sub);margin:7px 0 0 auto;max-width:88px}
+.peakLine>span>i>i{display:block;height:100%;border-radius:inherit;background:var(--down);opacity:.73;transition:width .25s var(--e)}
+.peakRefs{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
+.peakRefs a{line-height:2}
+.secPeaks{background:var(--sub);border-radius:15px;padding:13px 15px;display:grid;gap:10px;font-size:.92rem}
+.secPeaks>div{display:grid;align-items:center;gap:7px;grid-template-columns:auto 1fr auto}
+.secPeaks>div b,.secPeaks>div strong{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-weight:590}
+.secPeaks>div strong{min-width:4.8em}
+.secPeaks>small{font-size:.83rem;line-height:1.55}
+.secPeaks a{color:var(--green)}
+@media(max-width:870px){
+ nav button[aria-current=page] svg{animation:selectTab .22s var(--e)}
+ .modalInner{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ .modal .modHead .icon{min-height:40px;min-width:40px}
+ .modal{max-height:calc(100dvh - 36px)}
+ .modal input,.modal textarea,.simForm input{font-size:16px}
+ .simForm .trigger,.simPrice input{min-height:45px}
+ .simPrice .textButton{min-height:34px}
+}
+@media(max-width:760px){
+ .archiveView>.seg{justify-self:stretch}
+ .archiveView>.seg button{flex:1;min-height:36px}
+ .mixSurface{height:143px}
+ .mixKey{gap:10px 16px;font-size:.875rem}
+ .mixDate small{font-size:.8125rem}
+ .archiveBody{gap:15px}
+}
+@media(max-width:470px){
+ .vRoot .peakLine .logo{width:25px;height:25px}
+ .peakLine>div{gap:6px}
+ .peakRows{font-size:.88rem}
+ .peakRows>div{gap:5px;grid-template-columns:minmax(0,1.4fr) minmax(0,1.05fr) minmax(0,.82fr)}
+ .peakLine small{font-size:.8125rem}
+ .peakCard .seg button{padding-inline:11px}
+ .peakHead{font-size:.8125rem}
+ .secPeaks{padding:12px;font-size:.875rem}
+ .simForm .formGrid .trigger{font-size:.875rem;padding:0 8px;gap:4px}
+ .simForm .formGrid .trigger span{white-space:normal;line-height:1.3;text-align:left}
+ .simPrice label{font-size:.875rem}
+ .mixKey div{gap:5px}
+}
+@media(max-width:369px){
+ .peakRows>div{grid-template-columns:minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,.86fr)}
+ .vRoot .peakLine .logo{display:none}
+ .secPeaks>div{gap:4px}
+ .secPeaks{padding:10px}
+ .mixKey{gap:10px;font-size:.83rem}
+ .mixKey i{width:7px;height:7px}
+ .simPrice .textButton{font-size:.82rem}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

@@ -1,0 +1,153 @@
+.pcShortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 0;border-radius:16px}
+.pcShortcuts button{display:flex;justify-content:center;align-items:center;gap:8px;min-height:45px;position:relative;color:var(--green);font-size:.9375rem;font-weight:540;border-radius:11px;margin-inline:5px}
+.pcShortcuts button+button:before{content:"";position:absolute;left:-5px;background:var(--divider);width:1px;height:19px}
+.pcShortcuts button:hover{background:var(--pos)}
+.modal.pcLedger{width:min(652px,calc(100vw - 26px));max-height:92dvh;overflow:hidden}
+.pcLedger .modalInner{--pc-edge:25px;display:flex;flex-direction:column;max-height:calc(92dvh - 4px);padding:20px 0 0}
+.pcLedger .modHead{flex:none;margin:-3px calc(var(--pc-edge) - 6px) 12px var(--pc-edge)}
+.pcLedger .modHead h2{font-weight:660}
+.pcLedger .modalInner>.secondary{margin:6px var(--pc-edge) 24px}
+.pcTabs{margin:0 var(--pc-edge) 3px;flex:none;padding:4px}
+.pcTabs button{flex:1;min-height:35px;font-size:.9375rem;padding:6px}
+.pcScroll{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:15px var(--pc-edge) 24px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.pcScroll summary,.pcScroll button,.pcPicker select{cursor:pointer}
+.pcLedger summary{list-style:none}
+.pcLedger summary::-webkit-details-marker{display:none}
+.pcLedger summary:focus-visible{outline:2px solid var(--green);outline-offset:-1px}
+.pcLedger summary>svg:last-child{color:var(--muted);transition:transform .2s}
+.pcLedger details[open]>summary>svg:last-child{transform:rotate(180deg)}
+.pcLedger .logo,.pcEdit .logo{width:36px;height:36px}
+.pcLedger small,.pcEdit small{color:var(--second);font-size:.875rem;overflow-wrap:anywhere}
+.pcFilters{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:8px}
+.pcPicker{position:relative;min-width:0;display:block}
+.pcPicker select{appearance:none;-webkit-appearance:none;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;max-width:100%;width:100%;font-size:.9rem;padding:0 29px 0 11px;height:41px;border-radius:11px;border:1px solid var(--border);background:var(--card);color:var(--ink)}
+.pcPicker>svg{position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
+.pcPicker select:focus-visible{outline:2px solid var(--green)}
+.pcSubtitle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:37px;margin:13px 0 6px;flex-wrap:wrap}
+.pcSubtitle:first-child{margin:0 0 15px}
+.pcSubtitle .flex{gap:6px}
+.pcSubtitle b{font-size:.9375rem}
+.pcSubtitle button,.pcDay .textButton{padding:7px 0;font-size:.875rem}
+.pcSubtitle .pcPicker{min-width:7.25rem}
+.pcStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--sub);border-radius:14px;padding:15px 11px}
+.pcStats>div{min-width:0;padding:0 6px}
+.pcStats div+div{border-left:1px solid var(--border);padding-left:14px}
+.pcStats b{display:block;letter-spacing:-.02em;overflow-wrap:anywhere;margin-top:4px;font-size:1.125rem;line-height:1.3}
+.pcIntro{margin:13px 0 5px}
+.pcIntro:first-child{margin:0 0 11px}
+.pcScroll .pcFoot{padding-top:19px;line-height:1.65;font-size:.8125rem;color:var(--muted)}
+.pcScroll .pcSaved{color:var(--green);background:var(--pos);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.pcRows time,.pcDay time{display:block;font-size:.875rem;color:var(--second);font-weight:550;margin:20px 0 1px}
+.pcRow{border-bottom:1px solid var(--divider)}
+.pcRow summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto 16px;align-items:center;padding:12px 0;gap:10px}
+.pcRow summary:hover,.pcCheck summary:hover{color:var(--green)}
+.pcRow summary>span{overflow-wrap:anywhere}
+.pcRow summary>span:nth-child(3){text-align:right;max-width:12rem}
+.pcRow summary small{margin-top:2px;font-size:.835rem}
+.pcRow .pcType{font-weight:520}
+.pcRowInfo,.pcTicket{border-radius:13px;background:var(--sub);overflow-wrap:anywhere;padding:12px 15px;font-size:.92rem}
+.pcRowInfo{display:grid;gap:4px;margin-bottom:11px}
+.pcActions{display:flex;margin:8px 0 -4px;border-top:1px solid var(--border);gap:7px;padding-top:7px}
+.pcActions button{flex:1;min-height:38px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:.91rem;color:var(--green);border-radius:9px}
+.pcActions button+button{color:var(--down)}
+.pcActions button:hover{background:var(--card)}
+.pcRows>.secondary{margin:18px auto 0}
+.pcEmpty{display:grid;gap:8px;text-align:center;justify-items:center;background:var(--sub);padding:25px 16px;border-radius:14px;margin-top:18px}
+.pcEmpty svg{color:var(--green)}
+.pcMonth{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:13px 0 5px}
+.pcMonth .pcPicker select{font-size:1rem;font-weight:600;border:0}
+.pcCalendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.pcCalendar small{text-align:center;color:var(--muted);padding-block:4px}
+.pcCalendar button{position:relative;display:grid;justify-items:center;align-content:center;min-height:45px;gap:4px;border-radius:11px;font-size:.94rem;font-weight:590;color:var(--green);background:var(--pos)}
+.pcCalendar button:disabled{background:transparent;opacity:1;color:var(--muted);font-weight:400;cursor:default}
+.pcCalendar button.current{box-shadow:inset 0 0 0 1.5px var(--line)}
+.pcCalendar button[aria-pressed=true]{background:var(--btn);color:white}
+.pcCalendar button>span{height:5px;display:flex;gap:2px}
+.pcLegend,.pcLegend span{display:flex;align-items:center;justify-content:center}
+.pcLegend{margin:10px 0 16px;gap:16px;flex-wrap:wrap}
+.pcLegend span{font-size:.8125rem;color:var(--second);gap:5px}
+.pcType.buy,.pcDot.buy{color:var(--green)}
+.pcType.sell,.pcDot.sell{color:#566bc5}
+.pcType.div,.pcDot.div{color:#a6620a}
+.pcDot.cash{color:var(--muted)}
+:root[data-theme=dark] :is(.pcType,.pcDot).sell{color:#a3b8ff}
+:root[data-theme=dark] :is(.pcType,.pcDot).div{color:#f7bd63}
+.pcDot{border-radius:100%;display:block;width:5px;height:5px;background:currentColor}
+.pcLegend i{width:7px;height:7px}
+.pcCalendar button[aria-pressed=true] .pcDot{background:#fff}
+.pcFloat{background:linear-gradient(126deg,var(--pos),var(--sub));padding:19px 21px;border-radius:16px;font-size:.9rem;color:var(--second)}
+.pcFloat strong{display:block;font-size:clamp(1.65rem,5vw,2.05rem);letter-spacing:-.04em;color:var(--title);overflow-wrap:anywhere;margin-top:2px}
+.pcSplit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--border-lite);margin-top:12px;padding-top:12px;gap:10px}
+.pcSplit b{display:block;font-size:1.09rem;overflow-wrap:anywhere;color:var(--ink);margin-top:3px;letter-spacing:-.012em}
+.pcAdjustment{margin-top:12px}
+.pcDay{border-bottom:1px solid var(--divider);padding-bottom:8px}
+.pcLine{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;overflow-wrap:anywhere;font-size:.96rem}
+.pcLine small{margin-top:2px}
+.pcCheck{border-bottom:1px solid var(--divider)}
+.pcCheck summary{display:flex;gap:9px;align-items:center;padding:13px 0;min-height:54px;font-size:.94rem}
+.pcCheck summary>b{overflow-wrap:anywhere}
+.pcCheck summary>span:not(.logo){margin-left:auto;font-size:.85rem;color:var(--second);text-align:right}
+.pcCheck summary>svg:first-child,.pcSubtitle .flex>svg{color:var(--green)}
+.pcCheck summary>svg.lucide-info{color:var(--second)}
+.pcCheck>small{padding:0 0 9px;line-height:1.6}
+.pcCheck .logo{width:27px;height:27px}
+.pcTicket{display:flex;align-items:center;gap:12px}
+.pcTicket b{font-size:1rem}
+.pcTicket small{margin-top:3px}
+.pcEdit .seg.wide button{font-size:.9rem;padding-inline:3px}
+.pcPreview>div{display:grid;grid-template-columns:.87fr 1.06fr 1.06fr;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid var(--divider);font-size:.91rem;overflow-wrap:anywhere;text-align:right}
+.pcPreview>div>:first-child{text-align:left;color:var(--second)}
+.pcEdit .actions>button{flex:1}
+@media(max-width:620px){
+ .pcLedger .modalInner{--pc-edge:18px;padding-top:14px}
+ .pcFilters{grid-template-columns:minmax(0,1.29fr) minmax(0,1fr)}
+ .pcWideName select{font-size:.85rem;padding:0 21px 0 8px}
+ .pcWideName>svg{right:5px}
+ .pcStats{padding:12px 8px}
+ .pcStats b{font-size:1rem;letter-spacing:-.035em}
+ .pcStats>div{padding:0 4px}
+ .pcStats div+div{padding-left:7px}
+ .pcFloat{padding:16px}
+ .pcCalendar button{min-height:41px}
+ .pcMonth{margin-top:8px}
+ .pcRow summary{gap:8px}
+ .pcRow summary>span:nth-child(3){max-width:8.3rem}
+ .pcLedger .logo{width:30px;height:30px}
+ .pcShortcuts button{gap:5px;font-size:.875rem;margin-inline:2px;min-height:42px}
+ .pcShortcuts button+button:before{left:-2px}
+ .pcShortcuts button svg{width:17px}
+}
+@media(max-width:395px){
+ .pcLedger .modalInner{--pc-edge:13px}
+ .pcLedger .modHead h2{font-size:1.125rem}
+ .pcStats b{font-size:.8875rem}
+ .pcStats small,.pcStats>div{font-size:.805rem}
+ .pcStats:has(b[data-long]){grid-template-columns:minmax(0,1fr);gap:6px;padding:11px}
+ .pcStats:has(b[data-long])>div{display:flex;justify-content:space-between;gap:5px;padding:0;border:none}
+ .pcRow summary{gap:6px;grid-template-columns:auto minmax(0,1fr) auto 13px}
+ .pcRow summary>span:nth-child(3){max-width:7.1rem}
+ .pcRow summary small{font-size:.8rem}
+ .pcFloat{padding:13px}
+ .pcCheck summary{font-size:.875rem;gap:6px}
+ .pcCheck summary>span:not(.logo){font-size:.8125rem}
+ .pcSplit b{font-size:1rem}
+ .pcPreview>div{font-size:.84rem}
+ .pcShortcuts button{gap:3px}
+}
+@media(max-width:340px){
+ .pcFilters{grid-template-columns:minmax(0,1.43fr) minmax(0,1fr)}
+ .pcWideName select{font-size:.8rem;padding-left:6px}
+ .pcShortcuts button{flex-direction:column;gap:2px;padding:4px 0}
+ .pcEdit .seg.wide button{font-size:.85rem}
+ .pcPreview>div{grid-template-columns:.79fr 1fr 1fr;font-size:.81rem}
+ .pcLedger .pcStats{grid-template-columns:minmax(0,1fr);gap:5px;padding:11px}
+ .pcLedger .pcStats>div{display:flex;justify-content:space-between;gap:5px;padding:0;border:none}
+}
+
+.pcHolding{border-bottom:1px solid var(--divider)}
+.pcHolding>div{flex:1;min-width:0}
+.pcHolding small{display:block}
+.pcHolding>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pcFloat strong{font-variant-numeric:tabular-nums}
+.pcTabs button{white-space:nowrap}
+.pcTabs button:nth-child(3){flex:1.35;min-width:4.7em}
