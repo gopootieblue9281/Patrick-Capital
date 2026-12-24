@@ -45,12 +45,12 @@ export function Daily({data,hidden,account,manage}:DailyProps&{manage:(date?:str
  <div className="flex between vHead"><h2>{day?.title??"每日盈亏"}</h2>
  <small>{day?day.single?day.to:stamp(day.from,day.to):"北京时间"}</small></div>
  {!day?<div className="vEmpty">
- <CalendarDays size={22}/><b>{last?.needsValue||last?.needsFlow?"这期估值或资金变动尚未确认":"还没有两期可比较的估值"}</b>
- <small>{account?"需要连续两期账户市值和资金记录。手动改持仓后，无法区分转仓和买卖的那一期会跳过。":"有两天的市值和对应资金记录后，这里会显示盈亏和贡献排名。"}</small>
+ <CalendarDays size={22}/><b>{last?.needsValue||last?.needsFlow?"这期估值或买卖金额尚未确认":"还没有两期可比较的估值"}</b>
+ <small>{account?"需要连续两期账户市值和买卖记录。手动改持仓后，无法区分转仓和买卖的那一期会跳过。":"有两天的市值和对应买卖记录后，这里会显示盈亏和贡献排名。"}</small>
  <button className="textButton" onClick={()=>manage(last?.date)}>查看组合快照</button></div>:<>
  <div className="vBig"><strong className={hidden?"":tone(day.gain)}>{money(day.gain,hidden)}</strong>
  {!hidden&&day.rate!==null&&<b className={tone(day.rate)}>{rate(day.rate)}</b>}</div>
- <div className="vDailyLabel flex between"><b>盈亏贡献</b><small>已扣除资金进出</small></div>
+ <div className="vDailyLabel flex between"><b>盈亏贡献</b><small>已扣除买卖金额</small></div>
  {!day.parts?<small className="vNote">两期持仓或成交明细不全，暂时只显示总额。两期明细齐全后会自动列出贡献。</small>:!changed.length&&!all?<small>各标的盈亏四舍五入后均为零。</small>:null}
  <div className="vContributions">{(all?parts:top).map(x=><div className="vMover" key={x.ticker}>
   <Logo ticker={x.ticker}/><b>{x.ticker}</b>
@@ -59,7 +59,7 @@ export function Daily({data,hidden,account,manage}:DailyProps&{manage:(date?:str
  </div>)}</div>
  {parts.length>top.length&&<button className="textButton rxFold" aria-expanded={all} onClick={()=>expand(!all)}>{all?"收起":"查看全部 "+parts.length+" 个标的"}<ChevronDown size={15}/></button>}
  <details className="rxExplain"><summary>这笔盈亏怎么算？</summary>
- <p>用北京时间 {day.from} 和 {day.to} 两天最后记录的市值相减，减去期间从外部转入的钱，再加回取出的钱。{!day.single&&"期间有缺失日期，只能显示两期差额。"}{account&&"账户间转入、转出也已扣除。"}</p>
+ <p>用北京时间 {day.from} 和 {day.to} 两天最后记录的市值相减，减去期间的买入金额，再加回卖出金额。{!day.single&&"期间有缺失日期，只能显示两期差额。"}{account&&"只计算该账户的持仓。"}</p>
  <p>单个标的按市值变化加卖出款、减买入款计算，按站内入账日归集。同一标的跨账户合并，持平项可在全部标的中查看。</p>
  <p>美股按最近收盘价，BTC 按最近可用报价。两者使用同一组快照，价格更新时间可能不同。仅记在股息台账的金额不重复加入市值。</p>
  </details></>}
@@ -88,7 +88,7 @@ export function CalendarReturns({series,hidden}:{series:Snapshot[];hidden:boolea
  })}</div>
  <div className="vReadout" aria-live="polite">{active?<><small>{stamp(active.from,active.to)}{active.partial?" · 部分区间":""}</small><b className={hidden?"":tone(active.gain)}>{money(active.gain,hidden)}</b></>:<small>{key?Number(key.slice(5))+" 月暂无可比记录":"有可比的月内快照后会显示收益率"}</small>}</div>
  <details className="rxExplain"><summary>如何看这张图？</summary>
- <p>从上月末到本月末，把每期扣除资金进出的增长倍数连乘。绿色为盈利，红色为亏损。选中月份可看实际盈亏金额。</p>
+ <p>从上月末到本月末，把每期扣除买卖金额的增长倍数连乘。绿色为盈利，红色为亏损。选中月份可看实际盈亏金额。</p>
  <p>星号表示只统计了当月一部分日期或本月尚未结束。只计算月内最近一段连续可比记录，不跨月分摊收益。横线表示没有可用数据。</p></details>
  </section>
 }
@@ -96,7 +96,7 @@ export function CalendarReturns({series,hidden}:{series:Snapshot[];hidden:boolea
 export function Drawdown({series}:{series:Snapshot[]}){
  const d=useMemo(()=>drawdown(series),[series])
  const id=useId().replaceAll(":","")
- if(!d)return <section className="card module vDraw"><h2>历史最大回撤</h2><small>需要至少两期市值和已确认的资金进出记录。</small></section>
+ if(!d)return <section className="card module vDraw"><h2>历史最大回撤</h2><small>需要至少两期市值和已确认的买卖金额记录。</small></section>
  const first=d.points[0].date,end=d.points.at(-1)!.date,span=Date.parse(end)-Date.parse(first)
  const x=(t:string)=>1000*(Date.parse(t)-Date.parse(first))/span
  const line=d.points.map(p=>x(p.date).toFixed(2)+","+(d.worst?100*p.rate/d.worst:0).toFixed(2)).join(" ")
@@ -111,7 +111,7 @@ export function Drawdown({series}:{series:Snapshot[]}){
  </svg>{d.worst<0&&<i style={{left:x(d.low)/10+"%"}}/>}</div>
  <div className="flex between"><small>{first}</small><small>{end}</small></div>
  {d.worst<0?<div className="vPair"><div><small>前期高点</small><b>{d.top}</b></div><div><small>回撤低点</small><b>{d.low}</b></div></div>:<small>已记录的估值点之间没有回撤。</small>}
- <details className="rxExplain"><summary>这段时间最多跌过多少？</summary><p>扣除每期资金进出的影响，再看组合从高点到之后低点的最大跌幅。只比较已有快照，日内或缺失日期的波动无法还原。{d.partial&&"早期记录有缺口，仅使用最近可连续计算的区间。"}</p></details>
+ <details className="rxExplain"><summary>这段时间最多跌过多少？</summary><p>扣除每期买卖金额的影响，再看组合从高点到之后低点的最大跌幅。只比较已有快照，日内或缺失日期的波动无法还原。{d.partial&&"早期记录有缺口，仅使用最近可连续计算的区间。"}</p></details>
  </section>
 }
 

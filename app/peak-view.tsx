@@ -1,5 +1,5 @@
 "use client"
-import {useEffect,useState} from "react"
+import {useEffect,useState,useSyncExternalStore} from "react"
 import {ChevronDown} from "lucide-react"
 import {type Group,type Pos,groups,usd,pct} from "./model"
 import type {FeedState} from "./feed-types"
@@ -10,6 +10,16 @@ import {Logo} from "./ui"
 // Public BTC bars only. The existing quote refresh drives revaluation; opening a
 // chart does not start a polling loop or write prices into the portfolio.
 let cached:RangeHighs|undefined,inFlight:Promise<RangeHighs|undefined>|undefined
+// Chart instances share the existing in-memory high bar cache. A new quote
+// can lift a high; it never changes balances or triggers another price request.
+const listeners=new Set<()=>void>()
+const subscribe=(fn:()=>void)=>{listeners.add(fn);return ()=>{listeners.delete(fn)}}
+const currentRange=()=>cached
+const emptyRange=()=>undefined
+function publishRange(value:RangeHighs){
+ cached=value
+ for(const fn of listeners)fn()
+}
 let lastCheck=0
 const utc=(ts:number)=>new Date(ts).toISOString().slice(0,10)
 async function readRange(){
@@ -35,20 +45,21 @@ async function readRange(){
   if(cached?.date===day){
    range={date:day,year:greater(range.year,cached.year),all:greater(range.all,cached.all)}
   }
-  cached=range
+  publishRange(range)
   return range
  })()
  try{return await inFlight}finally{inFlight=undefined}
 }
 function useBitcoin(g?:Group){
  const ts=g?.quoteTime,price=g?.price
- const [range,setRange]=useState(cached),[busy,setBusy]=useState(!!ts&&!cached)
+ const range=useSyncExternalStore(subscribe,currentRange,emptyRange)
  const slot=ts&&Math.floor(ts/300000)
+ const [finished,finish]=useState<number>()
+ const busy=!!slot&&finished!==slot
  useEffect(()=>{
   if(!slot)return
   let stopped=false
-  setBusy(true)
-  void readRange().then(value=>{if(!stopped)setRange(value)}).catch(()=>{}).finally(()=>{if(!stopped)setBusy(false)})
+  void readRange().catch(()=>{}).finally(()=>{if(!stopped)finish(slot)})
   return ()=>{stopped=true}
  },[slot])
  useEffect(()=>{
@@ -56,8 +67,7 @@ function useBitcoin(g?:Group){
   const tick={day:range.date,price}
   const all=range.all&&greater(range.all,tick),year=range.year&&greater(range.year,tick)
   if(all===range.all&&year===range.year)return
-  cached={date:range.date,all,year}
-  setRange(cached)
+  publishRange({date:range.date,all,year})
  },[ts,price,range])
  if(!ts||!price||range?.date!==utc(ts))return {busy,range:undefined}
  const tick={day:utc(ts),price}

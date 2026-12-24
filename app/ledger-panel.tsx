@@ -168,7 +168,7 @@ export function LedgerPanel(props:Props){
       <Filters label="流水标的" all="全部标的" value={code} names={codes.includes(code)||!code?codes:[...codes,code]} change={v=>{pick(v);pickDay("")}}/>
       {tab===0&&<>
        <Filters label="流水年份" all="全部年份" value={year} names={years} change={chooseYear}/>
-       <Filters label="流水类型" all="全部类型" value={kind} names={["买入","卖出","股息","存入","取出","互转","清仓盈亏"]} change={filter}/>
+       <Filters label="流水类型" all="全部类型" value={kind} names={["买入","卖出","股息","存入","取出","互转","清仓盈亏"].filter(k=>rows.some(r=>r.type===k))} change={filter}/>
       </>}
      </div>
      {tab===0?<><div className="pcSubtitle"><b className="flex"><ListFilter size={16}/>共 {shown.length} 笔</b>
@@ -177,7 +177,7 @@ export function LedgerPanel(props:Props){
       <small className="pcIntro">点开站内记录可修改或撤销。历史导入记录仅供查阅。</small>
       <Rows key={year+kind+account+code} rows={shown} edit={edit}/>
      </>:<Calendar rows={focus} month={month} setMonth={setMonth} years={years} chosen={day} pick={pickDay} edit={edit}/>}
-     <small className="pcFoot">美股按美东成交日，BTC、现金和股息按北京时间。金额以美元计。{(!props.book||!props.income||!props.archive||!props.seed)&&"部分历史来源未载入。"}</small>
+     <small className="pcFoot">美股按美东成交日，BTC、股息与旧现金记录按北京时间。金额以美元计。{(!props.book||!props.income||!props.archive||!props.seed)&&"部分历史来源未载入。"}</small>
     </>}
     {tab===2&&<Floating data={data} result={result} account={account} choose={v=>{chooseAccount(v);pickDay("")}}/>}
 

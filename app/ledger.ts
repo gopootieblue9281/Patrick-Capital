@@ -167,9 +167,9 @@ export function audit(input:AnnualInputs,result:ReturnType<typeof ledger>){
  const last=data.snapshots.at(-1)
  if(last&&last.date===data.asOf&&Math.abs(last.total-sum(data.positions,market))>.005)invalid.add(last.date+" 最新快照与持仓总额不符。")
  const flows=capital(data)
- if(flows.unknown)invalid.add(flows.unknown+" 期资金进出记录不完整。")
- if(flows.adjusted)invalid.add("部分快照的资金进出有手动调整。")
- add("现金与快照",data.snapshots.length?"金额一致":"暂无快照",[...invalid],["仅核对站内数据，不会更改券商余额或已存快照。"])
+ if(flows.unknown)invalid.add(flows.unknown+" 期买卖或旧现金记录不完整。")
+ if(flows.adjusted)invalid.add("部分快照手动调整过金额。")
+ add(data.journal?.some(t=>t.kind==="现金"||t.funding==="cash")?"旧现金记录与快照":"买卖与持仓快照",data.snapshots.length?"金额一致":"暂无快照",[...invalid],["仅核对站内数据，不会更改券商余额或已存快照。"])
  const history=annualHistory({...input,book,account:undefined}),incomeNotes:string[]=[]
  if(!income||!input.book||!archive||!seed)incomeNotes.push("部分历史来源未载入。")
  if(source.conflicts.length)incomeNotes.push(source.conflicts.length+" 笔收益与原始记录不一致。")

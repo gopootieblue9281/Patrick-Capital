@@ -49,6 +49,8 @@ export type Snapshot=z.infer<typeof snapshot>
 // The full-asset ledger includes off-platform assets. Never rebuild it from live positions.
 const historyItem=z.object({name:str,usd:amount,cny:amount.optional(),weight:z.number().min(0).max(100).optional()})
 const fullSnapshot=z.object({
+ // A point-in-time bridge for new manual snapshots. Never attached retroactively.
+ capture:z.object({invested:amount,flow:z.number().finite(),dayPurchases:z.number().finite(),dayIncome:amount}).optional(),
  date,total:amount,cny:amount.optional(),rate:z.string().regex(/^\d{1,6}(?:\.\d{1,8})?$/).optional(),
  note:z.string().max(300).optional(),items:z.array(historyItem).min(1).max(350).optional()
 }).refine(row=>{
@@ -311,7 +313,7 @@ export function simulateOrder(items:Pos[],pos:Group,buy:boolean,inside:boolean,i
   !buy&&n>pos.units?"卖出数量超过当前持仓":""
  const cash=sum(items.filter(x=>x.kind==="现金"),market)
  const total=sum(items,market)
- const current=pos.rows.every(r=>r.price===pos.rows[0].price)?pos.rows[0].price:pos.price
+ const current=pos.rows.length&&pos.rows.every(r=>r.price===pos.rows[0].price)?pos.rows[0].price:pos.price
  const custom=buy&&entry!==undefined&&entry!==""
  const price=custom?Number(entry):current
  const priceError=!(price>0&&price<=1e12)||custom&&!/^(?:[0-9]+(?:[.][0-9]{0,8})?|[.][0-9]{1,8})$/.test(entry)
@@ -325,7 +327,7 @@ export function simulateOrder(items:Pos[],pos:Group,buy:boolean,inside:boolean,i
  const sim={next,share:ratio(pos.value+delta,next),previous:ratio(pos.value,total)}
  const problem=priceError?"请输入大于零的买入价，最多 8 位小数":error||(!Number.isFinite(value)||value>1e12||!(value>0)||!Number.isFinite(units)||!Number.isFinite(sim.next)?"交易金额超出范围":buy&&inside&&value>cash+1e-9?"可用现金不足":"")
  const average=!problem&&buy&&pos.rows.every(p=>p.cost>0)?(pos.base+value)/(pos.units+units):null
- const costChange=average===null?null:average-pos.cost
+ const costChange=average===null||!pos.units?null:average-pos.cost
  const recovery=average===null?null:Math.max(0,ratio(average-price,price))
  const weights=kinds.map(kind=>{
   const before=sum(items.filter(x=>x.kind===kind),market)
@@ -567,7 +569,13 @@ export function securityHistory(book:Book,plans:Data["plans"],symbol:string,acco
 }
 
 export function affectedCompanies(items:Pos[],look:Data["look"],kind:Pos["kind"],ticker:string){
- const base=exposure(items,look).rows
+ // For an ETF not yet held, a zero-value row exposes its weights without
+ // adding a cent. Keep any existing direct or indirect exposure as the base.
+ const source=kind==="指数基金"&&!items.some(x=>x.ticker===ticker)?
+  [...items,{id:"preview",ticker,name:ticker,kind,account:"",units:1,cost:0,price:0}]:items
+ const base=exposure(source,look).rows
+ if(kind==="个股"&&!base.some(row=>row.ticker===issuerTicker(ticker)))
+  base.push({ticker:issuerTicker(ticker),value:0,direct:0,indirect:0,via:[],shares:[]})
  return base.map(x=>{
   const weight=kind==="个股"?Number(issuerTicker(ticker)===x.ticker):sum(x.via.filter(p=>p.fund===ticker),p=>p.weight)/100
   return {...x,weight}

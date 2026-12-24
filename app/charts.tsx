@@ -109,7 +109,7 @@ export function Balance({data,items,demo,hidden,hide,account,origins,info,histor
  const offerBenchmark=has&&(demo||dots.every(x=>x.ref!==undefined)||all&&(benchmark==="none"||data.snapshots.some(x=>x.sp||x.ndx)))
  const type=!demo&&has?"区间资产变动":has?(period==="全部"?"累计":"近 "+period.replace("月"," 个月").replace("年"," 年"))+(demo?"收益":"变动"):"持仓盈亏"
  return <section className="card balance">
- <div className="balanceHead"><div className="flex assetLabel">{!all?"账户市值":data.brokerImport?"组合市值":"总资产"} <span>(USD)</span><button className="icon tiny" onClick={hide} aria-label={hidden?"显示金额":"隐藏金额"}>{hidden?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
+ <div className="balanceHead"><div className="flex assetLabel">{!all?"账户持仓市值":"投资组合市值"} <span>(USD)</span><button className="icon tiny" onClick={hide} aria-label={hidden?"显示金额":"隐藏金额"}>{hidden?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>
  <div className="seg">{periods.map(p=><button key={p} aria-pressed={p===period} onClick={()=>change(p)}>{p}</button>)}</div></div>
  <div className="amount">{hidden?"••••••":<Rolling text={usd(total)}/>}</div>
  <div className="flex performance"><span className={delta<0?"down":"up"}>{hidden?"••••":usd(delta,true)}</span>{(has?dots[0].value:base)>0&&<span className={"percent "+(delta<0?"down":"up")}>{pct(rate,true)}</span>}<span className="period">{type}</span></div>
@@ -184,7 +184,7 @@ export function Allocation({items,hidden}:{items:Pos[],hidden:boolean}){
  return kinds.map(name=>({name,value:values.get(name)??0,color:tones(name)})).filter(x=>x.value>0)
  },[items,mode])
  const total=sum(pieces,x=>x.value)
- return <section className={"card allocation"+(mode==="按账户"?" byAccount":"")}><div className="flex between"><h2>资产配置</h2><Select label="分组方式" extra="plain" options={["按类别","按账户"]} value={mode} onChange={v=>{setMode(v);mark(-1)}}/></div>
+ return <section className={"card allocation"+(mode==="按账户"?" byAccount":"")}><div className="flex between"><h2>持仓配置</h2><Select label="分组方式" extra="plain" options={["按类别","按账户"]} value={mode} onChange={v=>{setMode(v);mark(-1)}}/></div>
  {total>0?<><div className="wheelWrap" key={mode}><Wheel pieces={pieces} active={hover} mark={mark}/></div>
  <div className="breakdown">{pieces.map((p,i)=><div key={p.name} onMouseEnter={()=>mark(i)} onMouseLeave={()=>mark(-1)} className={hover===i?"picked":""}><i style={{background:p.color}}/>{mode==="按账户"&&<BrokerIcon account={p.name}/>}<span>{p.name}</span><b>{hidden?"••••":usd(p.value)}</b><span>{fmt(ratio(p.value,total),1,1)}%</span></div>)}</div></>:<div className="emptyPlot">添加持仓后显示配置比例</div>}
  </section>
