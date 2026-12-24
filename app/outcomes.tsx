@@ -30,7 +30,7 @@ export function ReturnsOverview({data,hidden,months,manage,choose,account}:Pick<
  <div className="pfHero">
   <small>{r.first.date} 至 {r.last.date} · {r.weighted.days} 天</small>
   <strong className={hidden?"":tone(r.gain)}>{money(r.gain,hidden,true)}</strong>
-  <small>扣除净入金后盈亏 · USD</small>
+  <small>扣除净买入额后盈亏 · USD</small>
  </div>
  <div className="pfRates">
  <div><span>时间加权</span><b className={tone(r.twr)}>{rate(r.twr)}</b><small>TWR · 区间</small></div>
@@ -39,24 +39,24 @@ export function ReturnsOverview({data,hidden,months,manage,choose,account}:Pick<
  </div>
  {r.weighted.note&&<small className="rxAlert">{r.weighted.note}，无法提供可靠的年化值。</small>}
  {short&&annual&&<small className="rxAlert">仅 {r.weighted.days} 天，年化会放大短期波动。</small>}
- <button className="pfAction flex between" onClick={()=>expand(true)}>收益明细 · {r.rows.length} 期<span>净入金 {money(r.net,hidden,true)}</span></button>
+ <button className="pfAction flex between" onClick={()=>expand(true)}>收益明细 · {r.rows.length} 期<span>净买入额 {money(r.net,hidden,true)}</span></button>
  {expanded&&<Modal title="收益明细" className="incomeModal" close={()=>expand(false)}>
   <div className="stack pfAudit">
-  <small>每期盈亏为期末市值减去上期市值和本期净入金。只统计组合外部的资金进出。</small>
-  {[["期初市值",r.first.total],["期间转入",r.added],["期间转出",r.removed],["期末市值",r.last.total],["区间盈亏",r.gain]].map(([k,v])=><div className="flex between" key={k}><span>{k}</span><b>{money(Number(v),hidden,k==="区间盈亏")}</b></div>)}
+  <small>每期持仓盈亏等于期末市值减期初市值，再减买入额、加卖出额。现金单独统计。</small>
+  {[["期初市值",r.first.total],["各期净买入合计",r.added],["各期净卖出合计",r.removed],["期末市值",r.last.total],["区间盈亏",r.gain]].map(([k,v])=><div className="flex between" key={k}><span>{k}</span><b>{money(Number(v),hidden,k==="区间盈亏")}</b></div>)}
   <div className="pfAuditRows">{r.rows.map((s,i)=>{
    const prev=r.rows[i-1],gain=i?s.total-prev.total-s.flow!:0
    return <button key={s.date} onClick={()=>{expand(false);manage(s.date)}}>
-    <span>{s.date}<small>{i?"净入金 "+money(s.flow!,hidden,true):"期初市值"}</small></span>
+    <span>{s.date}<small>{i?"净买入额 "+money(s.flow!,hidden,true):"期初市值"}</small></span>
     <span>{money(s.total,hidden)}{i>0&&<small className={hidden?"":tone(gain)}>{money(gain,hidden,true)} · {rate(100*gain/prev.total)}</small>}</span>
    </button>
   })}</div>
   </div></Modal>}
  </>}
  <details className="benchMethod"><summary>怎样读这两个收益率<ChevronDown size={16}/></summary><div>
- <p>时间加权收益率（TWR）先扣除每期净入金，再将各期增长倍数相乘，用于比较投资表现。资金加权收益率考虑每笔资金的大小和时间，反映投入资金的回报。</p>
- <p>XIRR 以期初市值、之后的净出入金及期末市值求解，按实际天数、每年 365 天折算。未满一年默认显示同一回报率的区间值。</p>
- <p>{account?"只计算所选账户，账户间划转按资金进出处理。":"全部账户含现金和 BTC。"}以快照日为资金进出日，假设发生在期末。跨多天合记的出入金会产生近似误差。单独登记的股息不重复计入市值。月度全资产历史独立保存。</p>
+ <p>时间加权收益率（TWR）先扣除每期净买入额，再将各期增长倍数相乘，用于比较投资表现。资金加权收益率考虑每笔资金的大小和时间，反映投入资金的回报。</p>
+ <p>XIRR 以期初市值、之后的净买入额及期末市值求解，按实际天数、每年 365 天折算。未满一年默认显示同一回报率的区间值。</p>
+ <p>{account?"只统计所选账户的投资持仓。":"包含股票、ETF 和 BTC，不含现金和 QDII。"}买卖按持仓快照日计算，假设发生在期末。跨多天合记的买卖金额会产生近似误差。单独登记的股息不重复计入市值。月度全资产历史独立保存。</p>
  </div></details>
  </section>
 }
@@ -80,7 +80,7 @@ function Ledger({input,hidden,close,portfolio}:{input:ReplayInput;hidden:boolean
    <div><small>每股收盘价</small><b>{usd(input.terminal[asset])}</b></div>
   </div>
   {"error" in fund?<small className="rxAlert">{fund.error}</small>:!hidden&&<small>期末共 {fmt(fund.units,6,0)} 股。每笔份额用实际金额除以当日基准收盘价，展示时四舍五入。</small>}
-  {portfolio?<small>按北京快照日记录出入金，另列当期采用的美股收盘日。</small>:<>
+  {portfolio?<small>按北京快照日记录买卖金额，另列当期采用的美股收盘日。</small>:<>
    <small>按美东成交日折算。{input.symbols.length>1&&"筛选只改变下面的明细，期末总额保持不变。"}</small>
    {input.symbols.length>1&&<div className="pfFilter">
     <select aria-label="筛选成交标的" value={filter} onChange={e=>{setFilter(e.target.value);more(30)}}>
@@ -123,16 +123,16 @@ function Compared({input,hidden,scope}:{input:ReplayInput;hidden:boolean;scope:S
   {!portfolio&&<small>买入 {input.legs.filter(x=>x.amount>0).length} 笔，卖出 {input.legs.filter(x=>x.amount<0).length} 笔。{input.migrations?"另有 "+input.migrations+" 笔迁移，未计作投入。":""}</small>}
   {portfolio&&dates&&<small>区间两端采用同一美股收盘价。期间 BTC 仍可能波动。</small>}
   {input.notes.map(note=><small className="rxAlert" key={note}>{note}</small>)}
-  <button className="pfAction flex between" onClick={()=>show(true)}>查看逐笔明细<span>{portfolio?"期初及出入金":"净投入"} {money(net,hidden)}</span></button>
+  <button className="pfAction flex between" onClick={()=>show(true)}>查看逐笔明细<span>{portfolio?"期初及净买入":"净投入"} {money(net,hidden)}</span></button>
   <details className="benchMethod"><summary>收益与计算口径<ChevronDown size={16}/></summary><div>
    <div className="pfTable">
     <div className="pfHead"><span>方案</span><span>区间盈亏</span><span>{short?"资金加权":"年化 XIRR"}</span></div>
     {["实际","VOO","QQQM"].map((name,i)=><div key={name}><span>{name}</span><b>{values[i]===null?"—":money(values[i]!-net,hidden,true)}</b><b>{rate((short?matched[i]?.period:matched[i]?.annual)??null)}</b></div>)}
    </div>
    <p>差额为正表示实际市值更高。{short?"未满一年按区间显示。":""}无法确定唯一的资金回报率时显示横线。</p>
-   {portfolio?<p>使用上方所选区间首尾匹配的快照。期初全额买入，随后每期按相同净入金买入或取出。包含现金及 BTC，按快照匹配的美股收盘价折算。</p>:
+   {portfolio?<p>使用上方所选区间首尾匹配的快照。期初全额买入，随后每期按相同净买入额增减。含 BTC，不含现金，按快照匹配的美股收盘价折算。</p>:
     <p>汇总已匹配的{scope==="stocks"?"个股":"美股与 ETF"}成交，含已清仓标的。每笔买入当日用等额美元买基金，卖出时取回相同金额。按美东日期结算，卖出款已取出，期末仅比较剩余持仓。券商迁移只核对股数，不重复投入。</p>}
-   <p>基准采用 Massive 收盘价，允许碎股，忽略手续费和分红再投资。{!portfolio&&"成交对比不含股息、现金和 BTC，买卖金额不视作整个组合的出入金。"}</p>
+   <p>基准采用 Massive 收盘价，允许碎股，忽略手续费和分红再投资。{!portfolio&&"成交对比不含股息、现金和 BTC，仅比较选中的标的。"}</p>
   </div></details>
   {expanded&&<Ledger {...{input,hidden,portfolio}} close={()=>show(false)}/>}
  </>

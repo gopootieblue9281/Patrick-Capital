@@ -7,9 +7,9 @@ import {comparePerformance,pair,type Source,type Point} from "./benchmark"
 type Props={data:Data;hidden:boolean;manage:(date?:string)=>void;months:number;choose:(n:number)=>void;account?:string}
 const series=["portfolio","sp","ndx"] as const
 const issues={
- flow:"请确认这期间有没有从组合外投钱或取走资金。",
+ flow:"请确认本期买入金额与卖出金额之差。",
  base:"组合市值为零，不能作为下一期的计算起点。请核对快照或缩短区间。",
- amount:"市值与出入金无法匹配，请核对该期记录。",
+ amount:"市值与买卖金额无法匹配，请核对该期记录。",
  ordering:"基准行情的日期早于上一期，请核对快照。"
 }
 const displayRate=(v:number)=>pct(Math.abs(v)<.005?0:v,true)
@@ -111,8 +111,8 @@ export function Comparison({data,hidden,manage,months,choose,account}:Props){
  <button aria-pressed={!auto} onClick={()=>setMode("index")}>历史指数</button></div>}
  <div className="seg" role="group" aria-label="基准区间">{periods.map(([n,label])=><button key={n} aria-pressed={n===months} onClick={()=>choose(n)}>{label}</button>)}</div>
  </div>
- {issue?<div className="benchPending" role="status"><div><b>{issue.date} · {issue.reason==="flow"?(account?"账户资金变动不完整":"资金来源未确认"):"快照待核对"}</b><small>{account&&issue.reason==="flow"?"这期没有可归属到该账户的资金记录，可切换至全部账户查看组合表现。":issues[issue.reason]}</small></div>
- <button className="secondary" onClick={()=>manage(issue.date)}>{issue.reason==="flow"?"检查资金记录":"核对快照"}</button></div>:
+ {issue?<div className="benchPending" role="status"><div><b>{issue.date} · {issue.reason==="flow"?(account?"账户买卖记录不完整":"净买入额未确认"):"快照待核对"}</b><small>{account&&issue.reason==="flow"?"这期没有可归属到该账户的买卖记录，可切换至全部账户查看组合表现。":issues[issue.reason]}</small></div>
+ <button className="secondary" onClick={()=>manage(issue.date)}>{issue.reason==="flow"?"检查买卖记录":"核对快照"}</button></div>:
  r.ready?<><Lines points={r.points} source={source} key={source+months}/>
  {trimmed&&<small>早期记录有缺口，显示从 {r.first?.date} 起的连续可比区间。</small>}
  {auto&&r.first?.etf?.day===r.last?.etf?.day&&<small>两端沿用同一美股收盘价，基准涨跌为零。</small>}</>:
@@ -127,9 +127,9 @@ export function Comparison({data,hidden,manage,months,choose,account}:Props){
  </div>}
  <details className="benchMethod"><summary>收益怎么算<ChevronDown size={16}/></summary>
  <div>
- <p>{account?"仅统计所选账户，扣除进出该账户的资金和账户间划转。":"包含组合内现金和 BTC，独立保存的月度全资产历史不参与计算。"}</p>
- {r.ready&&<p>{r.points.length} 个共同观测日{!hidden&&" · 区间净转入 "+usd(r.external,true)}。{r.from!==r.first?.date||r.through!==r.last?.date||r.points.length!==r.used?"只连结有基准价格的日期，期间资金变动仍计入。":""}</p>}
- <p>以第一个共同观测日为起点。每期先从期末市值扣除净入金，再除以上期市值，逐期连乘后减 1。假设资金在期末进出，日内或间隔较长时为近似值。</p>
+ <p>{account?"仅统计所选账户的持仓，剔除买卖金额的影响。":"仅统计股票、ETF 和 BTC，不含现金和 QDII。月度全资产快照单独保存。"}</p>
+ {r.ready&&<p>{r.points.length} 个共同观测日{!hidden&&" · 区间净买入 "+usd(r.external,true)}。{r.from!==r.first?.date||r.through!==r.last?.date||r.points.length!==r.used?"只连结有基准价格的日期，期间买卖金额仍计入。":""}</p>}
+ <p>以第一个共同观测日为起点。每期先从期末市值扣除净买入额，再除以上期市值，逐期连乘后减 1。假设买卖发生在期末，日内或间隔较长时为近似值。</p>
  <p>组合收益率减去同期基准涨跌幅，得到跑赢或落后的百分点。美股休市沿用最近收盘价，BTC 可能继续波动。</p>
  <p>组合按实际记录的市值计算。仅在股息台账登记的金额不会加到收益率中。基准使用价格涨跌幅，不含分红再投资，ETF 与指数可能有偏差。</p>
  {r.ready&&auto&&<p>对应美股收盘日从 {r.first?.etf?.day} 到 {r.last?.etf?.day}。行情来自 Massive。</p>}

@@ -67,13 +67,13 @@ export type ReplayInput={legs:ReplayLeg[];end:string;terminal:Reference;actual:n
 export type ReplayError={error:string;date?:string;market?:boolean}
 export function snapshotInputs(rows:Snapshot[],months=0):ReplayInput|ReplayError{
  const r=comparePerformance(rows,"etf",months)
- if(!r.ready||!r.first?.etf||!r.last?.etf)return {error:r.problem?"请先确认区间快照和净入金。":"需要两天匹配 ETF 收盘价的组合快照。",date:r.problem?.date}
+ if(!r.ready||!r.first?.etf||!r.last?.etf)return {error:r.problem?"请先确认区间快照和净买入额。":"需要两天匹配 ETF 收盘价的组合快照。",date:r.problem?.date}
  const legs:ReplayLeg[]=[{date:r.first.date,amount:r.first.total,quote:r.first.etf,label:"期初市值"}]
  for(const row of rows){
   if(row.date<=r.first.date||row.date>r.last.date||row.flow===0)continue
-  if(row.flow===undefined||row.needsFlow)return {error:row.date+" 的净入金尚未确认。",date:row.date}
-  if(!row.etf)return {error:row.date+" 有出入金，缺少对应收盘价。",date:row.date}
-  legs.push({date:row.date,label:row.flow>0?"净转入":"净转出",amount:row.flow,quote:row.etf})
+  if(row.flow===undefined||row.needsFlow)return {error:row.date+" 的净买入额尚未确认。",date:row.date}
+  if(!row.etf)return {error:row.date+" 有买卖金额，缺少对应收盘价。",date:row.date}
+  legs.push({date:row.date,label:row.flow>0?"净买入":"净卖出",amount:row.flow,quote:row.etf})
  }
  const notes=r.from!==r.first.date||r.through!==r.last.date?
   ["区间端点缺少匹配行情，仅比较上方两个共同日期之间的市值。"]:[]
