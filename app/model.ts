@@ -45,7 +45,11 @@ const snapshot=z.object({
  etf:z.object({day:date,voo:positive,qqqm:positive}).optional()
 }).refine(s=>!s.etf||s.etf.day<=s.date)
  .refine(s=>!s.accounts||Math.abs(sum(s.accounts,row=>row[1])-s.total)<.005)
-export type Snapshot=z.infer<typeof snapshot>
+// Derived for reporting only. Never add cash payouts to stored position values.
+export type Snapshot=z.infer<typeof snapshot>&{
+ dividend?:number
+ payouts?:{ticker:string;date:string;amount:number}[]
+}
 // The full-asset ledger includes off-platform assets. Never rebuild it from live positions.
 const historyItem=z.object({name:str,usd:amount,cny:amount.optional(),weight:z.number().min(0).max(100).optional()})
 const fullSnapshot=z.object({
@@ -139,6 +143,13 @@ export const schema=z.object({
  journal:z.array(activity).max(3000).refine(a=>new Set(a.map(t=>t.id)).size===a.length).optional(),
  entries:eventList.optional(),
  fullHistory:historySchema.optional(),
+ // Independent of monthly wealth snapshots. Record only verified closing
+ // valuations, never a January live mark in place of the final US close.
+ closing2026:z.object({
+  positions:z.array(position).max(350),voo:positive,qqqm:positive,missingCrypto:z.boolean(),
+  btcDaily:z.boolean().optional(),
+  pendingBTC:z.array(z.object({id:str,name:str,account:str,units:positive,cost:amount})).max(350).optional()
+ }).optional(),
  brokerImport:date.optional(),positions:z.array(position).max(350).refine(ar=>new Set(ar.map(x=>x.id)).size===ar.length&&ar.every(x=>ar.every(y=>x.ticker!==y.ticker||x.kind===y.kind))),
  plans:z.object({VOO:plan,QQQM:plan}),look:z.record(code,etf),snapshots:z.array(snapshot).max(4000).refine(a=>a.every((x,i)=>!i||x.date>a[i-1].date)),asOf:date
 })
@@ -269,7 +280,7 @@ export function marked(d:Data,feed?:QuoteSet|null,checkFlow=false):Data{
  if(checkFlow&&d.snapshots.some(s=>s.date<day))row.needsFlow=true
  const prior=same?d.snapshots.slice(0,-1):d.snapshots
  const snapshots=prior.map((s,i)=>{
-  if(!s.lots||i===prior.length-1)return s
+  if(!s.lots||s.date==="2026-12-31"||i===prior.length-1)return s
   const {lots,...archive}=s
   return archive
  })

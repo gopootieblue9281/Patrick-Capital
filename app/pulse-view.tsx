@@ -21,9 +21,9 @@ export function Fold({title,hint,children}:{title:string;hint?:string;children:R
  </details>
 }
 
-type DailyProps={data:Data;hidden:boolean;account?:string}
-export function DailyLink({data,hidden,account,open}:DailyProps&{open:()=>void}){
- const day=lastChange(data,account)
+type DailyProps={receipts?:import("./pulse").Receipt[];data:Data;hidden:boolean;account?:string}
+export function DailyLink({data,receipts,hidden,account,open}:DailyProps&{open:()=>void}){
+ const day=lastChange(data,account,today(),receipts)
  if(!day)return <button className="vToday" onClick={open}><span>今日盈亏</span><b>—</b><span>查看说明</span></button>
  const label=day.single&&day.to!==today()?day.to.slice(5)+" 盈亏":day.title
  return <button className="vToday" onClick={open} aria-label={"查看"+label+(day.parts?.length?"贡献":"明细")}>
@@ -33,8 +33,8 @@ export function DailyLink({data,hidden,account,open}:DailyProps&{open:()=>void})
  </button>
 }
 
-export function Daily({data,hidden,account,manage}:DailyProps&{manage:(date?:string)=>void}){
- const day=lastChange(data,account)
+export function Daily({data,receipts,hidden,account,manage}:DailyProps&{manage:(date?:string)=>void}){
+ const day=lastChange(data,account,today(),receipts)
  const [all,expand]=useState(false)
  const parts=day?.parts??[]
  const changed=parts.filter(x=>Math.abs(x.gain)>=.005)
@@ -50,7 +50,7 @@ export function Daily({data,hidden,account,manage}:DailyProps&{manage:(date?:str
  <button className="textButton" onClick={()=>manage(last?.date)}>查看组合快照</button></div>:<>
  <div className="vBig"><strong className={hidden?"":tone(day.gain)}>{money(day.gain,hidden)}</strong>
  {!hidden&&day.rate!==null&&<b className={tone(day.rate)}>{rate(day.rate)}</b>}</div>
- <div className="vDailyLabel flex between"><b>盈亏贡献</b><small>已扣除买卖金额</small></div>
+ <div className="vDailyLabel flex between"><b>盈亏贡献</b><small>{day.dividend>0?"含实收股息 "+money(day.dividend,hidden):"已扣除买卖金额"}</small></div>
  {!day.parts?<small className="vNote">两期持仓或成交明细不全，暂时只显示总额。两期明细齐全后会自动列出贡献。</small>:!changed.length&&!all?<small>各标的盈亏四舍五入后均为零。</small>:null}
  <div className="vContributions">{(all?parts:top).map(x=><div className="vMover" key={x.ticker}>
   <Logo ticker={x.ticker}/><b>{x.ticker}</b>
@@ -59,9 +59,9 @@ export function Daily({data,hidden,account,manage}:DailyProps&{manage:(date?:str
  </div>)}</div>
  {parts.length>top.length&&<button className="textButton rxFold" aria-expanded={all} onClick={()=>expand(!all)}>{all?"收起":"查看全部 "+parts.length+" 个标的"}<ChevronDown size={15}/></button>}
  <details className="rxExplain"><summary>盈亏计算口径</summary>
- <p>用北京时间 {day.from} 和 {day.to} 两天最后记录的市值相减，减去期间的买入金额，再加回卖出金额。{!day.single&&"期间有缺失日期，只能显示两期差额。"}{account&&"只计算该账户的持仓。"}</p>
- <p>单个标的按市值变化加卖出款、减买入款计算，按站内入账日归集。同一标的跨账户合并，持平项可在全部标的中查看。</p>
- <p>美股按最近收盘价，BTC 按最近可用报价。两者使用同一组快照，价格更新时间可能不同。仅记在股息台账的金额不重复加入市值。</p>
+ <p>用北京时间 {day.from} 和 {day.to} 两天最后记录的市值相减，扣除净买入额，加上已登记实收股息。{!day.single&&"期间有缺失日期，只能显示两期差额。"}{account&&"只计算该账户的持仓。"}</p>
+ <p>单个标的按市值变化加卖出款和实收股息、减买入款计算。同一标的跨账户合并，持平项可在全部标的中查看。</p>
+ <p>美股按最近收盘价，BTC 按最近可用报价。两者使用同一组快照，价格更新时间可能不同。现金股息按到账日计入收益，不加入持仓市值。</p>
  </details></>}
  </section>
 }
@@ -88,7 +88,7 @@ export function CalendarReturns({series,hidden}:{series:Snapshot[];hidden:boolea
  })}</div>
  <div className="vReadout" aria-live="polite">{active?<><small>{stamp(active.from,active.to)}{active.partial?" · 部分区间":""}</small><b className={hidden?"":tone(active.gain)}>{money(active.gain,hidden)}</b></>:<small>{key?Number(key.slice(5))+" 月暂无可比记录":"有可比的月内快照后会显示收益率"}</small>}</div>
  <details className="rxExplain"><summary>月度收益说明</summary>
- <p>从上月末到本月末，把每期扣除买卖金额的增长倍数连乘。绿色为盈利，红色为亏损。选中月份可看实际盈亏金额。</p>
+ <p>从上月末到本月末，将每期扣除净买入、计入实收股息后的增长倍数连乘。绿色为盈利，红色为亏损。选中月份可看实际盈亏金额。</p>
  <p>星号表示只统计了当月一部分日期或本月尚未结束。只计算月内最近一段连续可比记录，不跨月分摊收益。横线表示没有可用数据。</p></details>
  </section>
 }
@@ -111,7 +111,7 @@ export function Drawdown({series}:{series:Snapshot[]}){
  </svg>{d.worst<0&&<i style={{left:x(d.low)/10+"%"}}/>}</div>
  <div className="flex between"><small>{first}</small><small>{end}</small></div>
  {d.worst<0?<div className="vPair"><div><small>前期高点</small><b>{d.top}</b></div><div><small>回撤低点</small><b>{d.low}</b></div></div>:<small>已记录的估值点之间没有回撤。</small>}
- <details className="rxExplain"><summary>最大回撤计算口径</summary><p>扣除每期买卖金额的影响，再看组合从高点到之后低点的最大跌幅。只比较已有快照，日内或缺失日期的波动无法还原。{d.partial&&"早期记录有缺口，仅使用最近可连续计算的区间。"}</p></details>
+ <details className="rxExplain"><summary>最大回撤计算口径</summary><p>扣除每期买卖金额的影响，计入实收股息，再看组合从高点到之后低点的最大跌幅。只比较已有快照，日内或缺失日期的波动无法还原。{d.partial&&"早期记录有缺口，仅使用最近可连续计算的区间。"}</p></details>
  </section>
 }
 

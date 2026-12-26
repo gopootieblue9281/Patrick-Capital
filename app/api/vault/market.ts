@@ -2,7 +2,7 @@ import {env} from "cloudflare:workers"
 import {schema,symbols,withLastAccounts} from "../../model"
 import type {FeedState} from "../../feed-types"
 
-import {KeyRejected,Problem,latestAllowed,eligible,getDaily,type Cache} from "../../massive"
+import {KeyRejected,Problem,latestAllowed,eligible,getDaily,addDistributions,type Cache} from "../../massive"
 type Stored={key_box:string;quotes:string;tag:string}
 const utf=new TextEncoder()
 const pack=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes))
@@ -51,10 +51,16 @@ export async function handleMarket(db:D1Database,epoch:number,body:Record<string
  if(!row||row.version!==body.version)return fail("组合已在其他页面变更，请刷新页面。",409)
  const portfolio=withLastAccounts(schema.parse(JSON.parse(row.payload)))
  const to=latestAllowed(now)
+ let supplementOnly=false
  if(auto&&cache){
  const covered=portfolio.positions.every(p=>!eligible(p)||!p.referenceDate&&cache.prices[p.ticker]===p.price)
  const plans=symbols.every(s=>portfolio.plans[s].peakDate&&portfolio.plans[s].price===cache.prices[s])
- if(covered&&plans&&cache.closes?.[cache.date]&&(cache.date===to||now-cache.checked<15*60000&&latestAllowed(cache.checked)===to))return send({market:state})
+ if(covered&&plans&&cache.closes?.[cache.date]&&(cache.date===to||now-cache.checked<15*60000&&latestAllowed(cache.checked)===to)){
+   const due=cache.reinvestment?.through!==cache.date&&Object.keys(cache.closes).length>=100&&
+     now-(cache.distributionCheck??0)>=15*60000&&now-cache.checked>=75000&&!cache.missing.length
+   if(!due)return send({market:state})
+   supplementOnly=true
+ }
  }
  // Bound free-plan traffic even across overlapping tabs.
  const slot="market-feed"
@@ -69,11 +75,17 @@ export async function handleMarket(db:D1Database,epoch:number,body:Record<string
  let box=connect?await seal(key):stored?.key_box||"managed:1"
  const primary=useManaged?(box==="managed:2"?env.MASSIVE_BACKUP:env.MASSIVE_PRIMARY):connect?key:await unseal(box)
  if(!primary)throw new Problem("服务器密钥配置不可用。")
+ if(supplementOnly&&cache&&stored){
+  const updated=await addDistributions(primary,cache)
+  const write=await run("UPDATE market_feed SET quotes=?, tag=? WHERE id=1 AND tag=? AND "+session,JSON.stringify(updated),crypto.randomUUID(),stored.tag,epoch).run()
+  if(!write.meta.changes)return fail("行情已在其他页面更新，请刷新。",409)
+  return send({market:{...state,...updated}})
+ }
  let result
- try{result=await getDaily(primary,portfolio,to,cache)}
+ try{result=await getDaily(primary,portfolio,to,cache,true)}
  catch(e){
  if(!(e instanceof KeyRejected)||!useManaged||box!=="managed:1"||!env.MASSIVE_BACKUP||primary===env.MASSIVE_BACKUP)throw e
- result=await getDaily(env.MASSIVE_BACKUP,portfolio,to,cache)
+ result=await getDaily(env.MASSIVE_BACKUP,portfolio,to,cache,true)
  box="managed:2"
  }
  const {cache:quotes,next,warnings}=result

@@ -99,16 +99,16 @@ async function api(req:Request){
  run("UPDATE vault SET payload=?,version=version+1 WHERE id=1 AND version=? AND epoch=? AND NOT EXISTS(SELECT 1 FROM attempts WHERE slot=?)",payload,row.version,info!.epoch,slot),
  run("INSERT OR IGNORE INTO attempts(slot,until,n) SELECT ?,?,1 WHERE EXISTS(SELECT 1 FROM vault WHERE id=1 AND version=? AND payload=?)",slot,Number.MAX_SAFE_INTEGER,row.version+1,payload)
  ])
- if(changed[0].meta.changes)return send({mode:"open",disclosures,income,book,closedArchive,annualSeed,archive,version:row.version+1,portfolio:checked.data,origins:opening(checked.data),remember:true})
+ if(changed[0].meta.changes)return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:row.version+1,portfolio:checked.data,origins:opening(checked.data),remember:true})
  const latest=await run("SELECT version,payload FROM vault WHERE id=1 AND epoch=?",info!.epoch).first<Rec>()
  if(!latest)return send({mode:"locked"})
  const current=withLastAccounts(JSON.parse(latest.payload))
- return send({mode:"open",disclosures,income,book,closedArchive,annualSeed,archive,version:latest.version,portfolio:current,origins:opening(current),remember:true})
+ return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:latest.version,portfolio:current,origins:opening(current),remember:true})
  }
  }
  }
  }
- return send({mode:"open",disclosures,income,book,closedArchive,annualSeed,archive,version:row.version,portfolio,origins:opening(portfolio),hasDraft:!!env.BROKER_IMPORT_DRAFT,remember:true})
+ return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:row.version,portfolio,origins:opening(portfolio),hasDraft:!!env.BROKER_IMPORT_DRAFT,remember:true})
  }
  if(action==="funds.open"||action==="funds.refresh"){
   try{return send({disclosures:await syncFunds(db,action==="funds.refresh")})}

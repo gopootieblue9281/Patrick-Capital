@@ -3,7 +3,7 @@ import {investmentView,wealthEstimate,captureToday} from "./wealth"
 import {WealthCard} from "./wealth-panel"
 import {ledger} from "./ledger"
 import {okxQuote} from "./okx"
-import {useState,useEffect,useRef,useMemo,useCallback} from "react"
+import {useState,useEffect,useRef,useMemo,useCallback,useEffectEvent} from "react"
 import {Moon,Sun,Settings,History as HistoryIcon,ChevronRight,KeyRound,LockKeyhole,Wallet,Plus,LayoutDashboard,ChartPie,Layers,SlidersHorizontal,Download,ChevronDown,CalendarDays,RotateCcw,Check,ShieldCheck,FlaskConical,RefreshCw,Activity} from "lucide-react"
 import {type AccountOrigin,type IncomeSource,type Book,type ClosedArchive,type AnnualSeed,type Data,type Pos,type ImportBatch,withHistoryItems,example,blank,editPositions,marked,withBenchmark,market,sum,groups,usd,today,schema,brokerLabel,accountAllocations} from "./model"
 import {AccountSelect,Modal,PassForm,Brand,BrokerIcon} from "./ui"
@@ -22,14 +22,16 @@ import {Updates,type Release} from "./updates"
 import {Analyze,Strategy,Simulation} from "./modules"
 import {Bitcoin,type BtcDraft} from "./bitcoin"
 import {BrokerImport} from "./broker-import"
-import {directDaily,Problem} from "./massive"
+import {yearReview} from "./year-end"
+import {useReportingDate} from "./annual-review"
+import {directDaily,Problem,latestAllowed} from "./massive"
 import {FeedDialog,FeedLine} from "./market-feed"
 import type {FeedState,FeedAction} from "./feed-types"
 const nav=[["总览",LayoutDashboard],["组合分析",ChartPie],["加仓策略",Layers],["调仓模拟",SlidersHorizontal]] as const
 const all="全部账户"
 type Dialog=""|"checks"|"ledger"|"trade"|"updates"|"position"|"settings"|"detail"|"info"|"io"|"setup"|"change"|"history"|"account"|"market"|"import"|"btc"
 type Mode="boot"|"demo"|"open"|"locked"|"error"
-type Result={releases?:Release[],origins?:AccountOrigin[],disclosures?:FundState,income?:IncomeSource,book?:Book,closedArchive?:ClosedArchive,annualSeed?:AnnualSeed,archive?:Data["fullHistory"],btc?:BtcDraft,quote?:{price:number;ts:number},draft?:ImportBatch,hasDraft?:boolean,market?:FeedState,tabKey?:string,mode:Mode,version:number,portfolio:Data,remember:boolean,owner:boolean,setupStatus?:"ready"|"signin"|"configuration"|"different",signInPath?:string,error?:string}
+type Result={serverTime?:number;releases?:Release[],origins?:AccountOrigin[],disclosures?:FundState,income?:IncomeSource,book?:Book,closedArchive?:ClosedArchive,annualSeed?:AnnualSeed,archive?:Data["fullHistory"],btc?:BtcDraft,quote?:{price:number;ts:number},draft?:ImportBatch,hasDraft?:boolean,market?:FeedState,tabKey?:string,mode:Mode,version:number,portfolio:Data,remember:boolean,owner:boolean,setupStatus?:"ready"|"signin"|"configuration"|"different",signInPath?:string,error?:string}
 async function request(body?:Record<string,unknown>,recover=false,signal?:AbortSignal):Promise<Result>{
  const headers=new Headers(body?{"Content-Type":"application/json","X-Capital":"1"}:undefined)
  const r=await fetch(recover?"/api/vault?recover=1":"/api/vault",{signal,method:body?"POST":"GET",cache:"no-store",headers,credentials:"same-origin",redirect:"error",body:body?JSON.stringify(body):undefined})
@@ -94,7 +96,10 @@ export default function Terminal(){
  const demo=mode==="demo"
  function close(){show("");setErr("")}
  function changeTab(i:number){go(i);window.scrollTo({top:0,behavior:"instant"})}
+ const [anchor,setAnchor]=useState<{server:number;local:number}>()
+ const eligibleForReview=useReportingDate(anchor)
  function load(res:Result){
+ setAnchor(res.mode==="open"&&res.serverTime?{server:res.serverTime,local:Date.now()}:undefined)
  setOrigins(res.mode==="open"?res.origins??[]:[])
  setDisclosures(res.mode==="open"&&res.disclosures||initialFunds);setChecking(false);checkingRef.current=false;setFundError(false)
  generation.current++;setQueued(undefined);btcLastRequest.current=0;setBTC("");setBtcBusy(false);setIncome(res.mode==="open"?res.income:undefined);setBook(res.mode==="open"?res.book:undefined);setClosedArchive(res.mode==="open"?res.closedArchive:undefined);setAnnualSeed(res.mode==="open"?res.annualSeed:undefined);setArchive(res.archive);setHasDraft(!!res.hasDraft);setFeed(null);setPending(null);setRemember(res.remember||false);setOwner(!!res.owner);setSetupStatus(res.setupStatus);setSignInPath(res.signInPath||"");replace(res.mode==="demo"?example():res.portfolio||blank());version.current=res.version||0
@@ -210,6 +215,28 @@ export default function Terminal(){
  }finally{if(g===generation.current)setPending(null)}
  }
  useEffect(()=>{if(mode==="open")void syncFeed("open")},[mode])
+ // Reuse the same authenticated refresh and server lease after a trading-day
+ // rollover. A delayed distribution request never writes the portfolio.
+ const lastCheck=useRef(0)
+ const resumeMarket=useEffectEvent(()=>{void syncFeed("open")})
+ useEffect(()=>{
+  if(mode!=="open"||busy||!feed?.connected||!feed.date)return
+  const activeFeed=feed,sessionDay=feed.date
+  function refreshIfDue(){
+   const now=Date.now()
+   if(document.hidden||now-lastCheck.current<76000||(!remember&&now-lastTouch.current>=1800000))return
+   const missing=activeFeed.reinvestment?.through!==sessionDay&&!!activeFeed.closes&&!activeFeed.missing?.length&&
+    now-(activeFeed.distributionCheck??0)>=900000&&Object.keys(activeFeed.closes).length>=100
+   const checked=activeFeed.checked??now,elapsed=now-checked
+   const due=sessionDay<latestAllowed(now)&&(elapsed>=900000||latestAllowed(checked)!==latestAllowed(now))
+   if(elapsed<76000||(!missing&&!due))return
+   lastCheck.current=now
+   resumeMarket()
+  }
+  const timer=window.setInterval(refreshIfDue,20000)
+  document.addEventListener("visibilitychange",refreshIfDue)
+  return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfDue)}
+ },[mode,busy,feed,remember])
  const btc=data.positions.find(p=>p.ticker==="BTC"&&p.kind==="数字资产")
  async function refreshBTC(){
  if(!btc||saving||btcBusy||mode!=="open")return
@@ -309,6 +336,9 @@ export default function Terminal(){
  const shared={data,items,demo,hidden,save,busy,weights}
  const full=useMemo(()=>withHistoryItems(data.fullHistory,archive),[data.fullHistory,archive])
  const entries45=useMemo(()=>ledger({data,book:importedBook,archive:closedArchive,seed:annualSeed,income}).rows,[data,importedBook,closedArchive,annualSeed,income])
+ const review=useMemo(()=>mode==="open"&&eligibleForReview&&anchor?
+   yearReview({data,book,archive:closedArchive,seed:annualSeed,income},feed?.reinvestment,anchor.server+Date.now()-anchor.local):undefined,
+   [mode,eligibleForReview,anchor,data,book,closedArchive,annualSeed,income,feed?.reinvestment])
  const wealth=useMemo(()=>demo?undefined:wealthEstimate(invest,entries45,full?.at(-1)),[invest,demo,entries45,full])
  const jump=()=>document.getElementById("full-history")?.scrollIntoView({behavior:"smooth",block:"start"})
  useEffect(()=>{
@@ -354,7 +384,7 @@ export default function Terminal(){
  <div className="content" key={tab}>{tab===0?<div className="sectionStack">
  {!demo&&invest.snapshots.some(s=>s.needsValue)&&<button className="notice flowAlert" onClick={()=>manage(data.snapshots.find(s=>s.needsValue)?.date)}>交易已更正，点此核实缺少当日价格的历史市值。</button>}
  {!demo&&invest.snapshots.some(s=>s.flow!==undefined&&!s.needsFlow&&s.flow>s.total+.005)&&<button className="notice flowAlert" onClick={()=>show("checks")}>净买入金额超过当期持仓市值，查看数据检查。</button>}
- <div className="panels"><Balance daily={()=>analyze(0,true)} compare={()=>analyze(0)} history={()=>manage()} {...shared} data={invest} hide={hide} account={account===all?undefined:account} origins={origins} info={()=>show("info")}/><Allocation items={items} hidden={hidden}/></div>
+ <div className="panels"><Balance receipts={entries45} daily={()=>analyze(0,true)} compare={()=>analyze(0)} history={()=>manage()} {...shared} data={invest} hide={hide} account={account===all?undefined:account} origins={origins} info={()=>show("info")}/><Allocation items={items} hidden={hidden}/></div>
  {account===all&&wealth&&<WealthCard w={wealth} hidden={hidden}/>}
  {!demo&&<AnnualIncome data={data} book={book} income={income} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} hidden={hidden}/>}
  {!demo&&<LedgerLinks open={openLedger}/>}
@@ -362,7 +392,7 @@ export default function Terminal(){
  footer={!demo&&<ClosedStocks data={data} book={book} archive={closedArchive} income={income} account={account===all?undefined:account} hidden={hidden}/>}/>
  {!demo&&account===all&&!!full?.length&&<AssetHistory records={full} hidden={hidden} busy={busy} save={async rows=>save({...data,fullHistory:rows.map(r=>
   r.date===today()&&!full.includes(r)?{...r,capture:captureToday(invest,entries45)}:r)})}/>}
- </div>:tab===1?<Analyze key={account} {...shared} section={section} pickSection={(i,jump)=>{pickSection(i);window.scrollTo({top:0,behavior:"instant"});if(jump&&i===1)openFunds()}} checks={checks} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} book={book} income={income} manage={manage}/>:tab===2?<Strategy {...shared} book={book} connected={!!feed?.connected}/>:<Simulation key={account} {...shared} wealth={wealth} accountOnly={account!==all}/>}</div>
+ </div>:tab===1?<Analyze review={review} receipts={entries45} key={account} {...shared} section={section} pickSection={(i,jump)=>{pickSection(i);window.scrollTo({top:0,behavior:"instant"});if(jump&&i===1)openFunds()}} checks={checks} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} book={book} income={income} manage={manage}/>:tab===2?<Strategy {...shared} book={book} connected={!!feed?.connected}/>:<Simulation key={account} {...shared} wealth={wealth} accountOnly={account!==all}/>}</div>
  <div className="foot"><span>{demo?"演示数据 · 非实时行情　"+data.asOf:items.some(p=>p.referenceDate)?"持仓范围以已录入的账户为准":feed?.connected?"Massive · 美股日终行情":"手动维护 · 非实时行情　"+data.asOf}</span><span>Patrick Capital</span></div>
  </main>
  {panel==="btc"&&!demo&&<Bitcoin data={data} read={readBTC} save={async d=>{const ok=await save(d);if(ok){btcLastRequest.current=0;pick(all);go(0)}return ok}} busy={busy} close={close}/>}

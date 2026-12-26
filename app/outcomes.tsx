@@ -30,7 +30,7 @@ export function ReturnsOverview({data,hidden,months,manage,choose,account}:Pick<
  <div className="pfHero">
   <small>{r.first.date} 至 {r.last.date} · {r.weighted.days} 天</small>
   <strong className={hidden?"":tone(r.gain)}>{money(r.gain,hidden,true)}</strong>
-  <small>扣除净买入额后盈亏 · USD</small>
+  <small>区间盈亏 · 含已登记股息 · USD</small>
  </div>
  <div className="pfRates">
  <div><span>时间加权</span><b className={tone(r.twr)}>{rate(r.twr)}</b><small>TWR · 区间</small></div>
@@ -42,10 +42,10 @@ export function ReturnsOverview({data,hidden,months,manage,choose,account}:Pick<
  <button className="pfAction flex between" onClick={()=>expand(true)}>收益明细 · {r.rows.length} 期<span>净买入额 {money(r.net,hidden,true)}</span></button>
  {expanded&&<Modal title="收益明细" className="incomeModal" close={()=>expand(false)}>
   <div className="stack pfAudit">
-  <small>每期持仓盈亏等于期末市值减期初市值，再减买入额、加卖出额。现金单独统计。</small>
-  {[["期初市值",r.first.total],["各期净买入合计",r.added],["各期净卖出合计",r.removed],["期末市值",r.last.total],["区间盈亏",r.gain]].map(([k,v])=><div className="flex between" key={k}><span>{k}</span><b>{money(Number(v),hidden,k==="区间盈亏")}</b></div>)}
+  <small>区间盈亏 ＝ 期末市值 − 期初市值 − 净买入额 ＋ 实收股息</small>
+  {[["期初市值",r.first.total],["各期净买入合计",r.added],["各期净卖出合计",r.removed],["实收股息",r.dividends],["期末市值",r.last.total],["区间盈亏",r.gain]].map(([k,v])=><div className="flex between" key={k}><span>{k}</span><b>{money(Number(v),hidden,k==="区间盈亏")}</b></div>)}
   <div className="pfAuditRows">{r.rows.map((s,i)=>{
-   const prev=r.rows[i-1],gain=i?s.total-prev.total-s.flow!:0
+   const prev=r.rows[i-1],gain=i?s.total-prev.total-s.flow!+(s.dividend??0):0
    return <button key={s.date} onClick={()=>{expand(false);manage(s.date)}}>
     <span>{s.date}<small>{i?"净买入额 "+money(s.flow!,hidden,true):"期初市值"}</small></span>
     <span>{money(s.total,hidden)}{i>0&&<small className={hidden?"":tone(gain)}>{money(gain,hidden,true)} · {rate(100*gain/prev.total)}</small>}</span>
@@ -53,10 +53,10 @@ export function ReturnsOverview({data,hidden,months,manage,choose,account}:Pick<
   })}</div>
   </div></Modal>}
  </>}
- <details className="benchMethod"><summary>怎样读这两个收益率<ChevronDown size={16}/></summary><div>
- <p>时间加权收益率（TWR）先扣除每期净买入额，再将各期增长倍数相乘，用于比较投资表现。资金加权收益率考虑每笔资金的大小和时间，反映投入资金的回报。</p>
- <p>XIRR 以期初市值、之后的净买入额及期末市值求解，按实际天数、每年 365 天折算。未满一年默认显示同一回报率的区间值。</p>
- <p>{account?"只统计所选账户的投资持仓。":"包含股票、ETF 和 BTC，不含现金和 QDII。"}买卖按持仓快照日计算，假设发生在期末。跨多天合记的买卖金额会产生近似误差。单独登记的股息不重复计入市值。月度全资产历史独立保存。</p>
+ <details className="benchMethod"><summary>收益率计算口径<ChevronDown size={16}/></summary><div>
+ <p>时间加权收益率（TWR）扣除每期净买入额，加回实收股息，再将各期增长倍数相乘，用于比较投资表现。资金加权收益率考虑每笔资金的大小和时间，反映投入资金的回报。</p>
+ <p>XIRR 以期初市值、之后的净买入额、实际到账股息及期末市值求解，按实际天数、每年 365 天折算。未满一年默认显示同一回报率的区间值。</p>
+ <p>{account?"只统计所选账户的投资持仓。":"包含股票、ETF 和 BTC，不含现金和 QDII。"}买卖按持仓快照日计算，假设发生在期末。跨多天合记的买卖金额会产生近似误差。股息按到账日计入回款，自动再投资的份额不另加股息。月度全资产历史独立保存。</p>
  </div></details>
  </section>
 }

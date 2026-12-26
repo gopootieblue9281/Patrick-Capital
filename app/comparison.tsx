@@ -4,7 +4,7 @@ import {ChevronDown} from "lucide-react"
 import {type Data,fmt,pct,usd} from "./model"
 import {periods} from "./outcomes"
 import {comparePerformance,pair,type Source,type Point} from "./benchmark"
-type Props={data:Data;hidden:boolean;manage:(date?:string)=>void;months:number;choose:(n:number)=>void;account?:string}
+type Props={feed?:import("./feed-types").FeedState|null;loaded?:boolean;checking?:boolean;data:Data;hidden:boolean;manage:(date?:string)=>void;months:number;choose:(n:number)=>void;account?:string}
 const series=["portfolio","sp","ndx"] as const
 const issues={
  flow:"请确认本期买入金额与卖出金额之差。",
@@ -79,14 +79,22 @@ function Lines({points,source}:{points:Point[];source:Source}){
  </>
 }
 
-export function Comparison({data,hidden,manage,months,choose,account}:Props){
+export function Comparison({data,hidden,manage,months,choose,account,feed,loaded,checking}:Props){
  const rows=data.snapshots
  const [mode,setMode]=useState<Source|null>(null)
  const hasLegacy=rows.filter(s=>s.sp&&s.ndx).length>=2
  const source=hasLegacy?(mode??(rows.filter(s=>s.etf).length<2?"index":"etf")):"etf"
  const auto=source==="etf"
- const {r,trimmed}=useMemo(()=>{
-  const full=comparePerformance(rows,source,months)
+ const [priceOnly,setPriceOnly]=useState(false)
+ const tape=auto&&loaded&&!priceOnly?feed?.reinvestment:undefined
+ const {r,trimmed,total}=useMemo(()=>{
+  function compare(list:typeof rows){
+   const price=comparePerformance(list,source,months)
+   if(!tape||!price.ready)return {result:price,total:false}
+   const total=comparePerformance(list,source,months,tape)
+   return total.ready?{result:total,total:true}:{result:price,total:false}
+  }
+  const {result:full,total}=compare(rows)
   if(full.problem){
    const start=full.problem.date
    const tail=rows.filter(s=>s.date>=start&&s.date>=full.from!&&s.date<=full.through!)
@@ -96,21 +104,26 @@ export function Comparison({data,hidden,manage,months,choose,account}:Props){
     if(s.needsValue||s.total<=0)first=i+1
     else if(s.needsFlow||s.flow===undefined||s.flow>s.total)first=i
    }
-   const recent=comparePerformance(tail.slice(first),source,months)
-   if(recent.ready)return {r:recent,trimmed:true}
+   const recent=compare(tail.slice(first))
+   if(recent.result.ready)return {r:recent.result,trimmed:true,total:recent.total}
   }
-  return {r:full,trimmed:false}
- },[rows,source,months])
+  return {r:full,trimmed:false,total}
+ },[rows,source,months,tape])
  const first=r.first,p=first&&pair(first,source),issue=r.problem
  return <section className="card module benchmark" aria-label="投资业绩基准对比">
  <div className="flex between benchTitle"><h2>业绩基准对比</h2>
- <small>{auto?"ETF 价格回报":"指数表现"}</small></div>
+ {auto?<div className="seg returnMode" role="group" aria-label="收益口径">
+ <button aria-pressed={total} onClick={()=>setPriceOnly(false)} disabled={!loaded||!feed?.reinvestment||!total&&!priceOnly}>含股息</button>
+ <button aria-pressed={!total} onClick={()=>setPriceOnly(true)}>仅价格</button>
+ </div>:<small>指数价格回报</small>}</div>
  <div className="benchControls">
  {hasLegacy&&<div className="seg" role="group" aria-label="基准来源">
  <button aria-pressed={auto} onClick={()=>setMode("etf")}>ETF 代理</button>
  <button aria-pressed={!auto} onClick={()=>setMode("index")}>历史指数</button></div>}
  <div className="seg" role="group" aria-label="基准区间">{periods.map(([n,label])=><button key={n} aria-pressed={n===months} onClick={()=>choose(n)}>{label}</button>)}</div>
  </div>
+ {auto&&!priceOnly&&!total&&r.ready&&<small className="returnNote">{!loaded?"股息台账未载入":checking||!feed?"分红数据加载中":"分红数据未覆盖所选区间"} · 双方均按价格比较</small>}
+ {total&&<small className="returnNote">组合按实收股息 · ETF 按税前分红再投资</small>}
  {issue?<div className="benchPending" role="status"><div><b>{issue.date} · {issue.reason==="flow"?(account?"账户买卖记录不完整":"净买入额未确认"):"快照待核对"}</b><small>{account&&issue.reason==="flow"?"这期没有可归属到该账户的买卖记录，可切换至全部账户查看组合表现。":issues[issue.reason]}</small></div>
  <button className="secondary" onClick={()=>manage(issue.date)}>{issue.reason==="flow"?"检查买卖记录":"核对快照"}</button></div>:
  r.ready?<><Lines points={r.points} source={source} key={source+months}/>
@@ -129,9 +142,9 @@ export function Comparison({data,hidden,manage,months,choose,account}:Props){
  <div>
  <p>{account?"仅统计所选账户的持仓，剔除买卖金额的影响。":"仅统计股票、ETF 和 BTC，不含现金和 QDII。月度全资产快照单独保存。"}</p>
  {r.ready&&<p>{r.points.length} 个共同观测日{!hidden&&" · 区间净买入 "+usd(r.external,true)}。{r.from!==r.first?.date||r.through!==r.last?.date||r.points.length!==r.used?"只连结有基准价格的日期，期间买卖金额仍计入。":""}</p>}
- <p>以第一个共同观测日为起点。每期先从期末市值扣除净买入额，再除以上期市值，逐期连乘后减 1。假设买卖发生在期末，日内或间隔较长时为近似值。</p>
+ <p>以首个共同观测日为起点。期末市值扣除净买入额{total?"、加上当期实收股息":""}后除以上期市值，各期连乘后减 1。假设买卖发生在期末，日内或间隔较长时为近似值。</p>
  <p>组合收益率减去同期基准涨跌幅，得到跑赢或落后的百分点。美股休市沿用最近收盘价，BTC 可能继续波动。</p>
- <p>组合按实际记录的市值计算。仅在股息台账登记的金额不会加到收益率中。基准使用价格涨跌幅，不含分红再投资，ETF 与指数可能有偏差。</p>
+ <p>{total?"组合按北京时间计入两期快照之间已登记的到账股息。自动再投资随持仓更新。VOO、QQQM 按除息日收盘价将税前分红再投资，未扣税费。":"组合和基准均按价格变动计算，单独到账的股息不计入本图。"}{account?"未指定券商的股息仅计入全部账户。":""}</p>
  {r.ready&&auto&&<p>对应美股收盘日从 {r.first?.etf?.day} 到 {r.last?.etf?.day}。行情来自 Massive。</p>}
  </div></details>
  </section>

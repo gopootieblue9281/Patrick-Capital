@@ -98,7 +98,7 @@ function Performance({dots,benchmark,hidden,period,selected,scope}:{scope?:strin
  <small>{point.date}{point.origin?" · 导入参考":point.live?" · 当前估值":""}</small><strong>{hidden?"••••••":usd(point.value)}</strong>{include&&<small>{benchmark==="sp"?"标普 500":"纳斯达克 100"}<br/>{hidden?"••••••":usd(point.ref!)}</small>}</div>}
  </div>
 }
-export function Balance({data,items,demo,hidden,hide,account,origins,info,history,compare,daily}:{daily:()=>void,compare:()=>void,history:()=>void,data:Data,items:Pos[],demo:boolean,hidden:boolean,hide:()=>void,account?:string,origins:AccountOrigin[],info:()=>void}){
+export function Balance({data,receipts,items,demo,hidden,hide,account,origins,info,history,compare,daily}:{receipts?:import('./pulse').Receipt[],daily:()=>void,compare:()=>void,history:()=>void,data:Data,items:Pos[],demo:boolean,hidden:boolean,hide:()=>void,account?:string,origins:AccountOrigin[],info:()=>void}){
  const all=!account,scope=account?brokerLabel(account):"我的组合"
  const [period,change]=useState("1年"),[benchmark,setBench]=useState("sp")
  const total=sum(items,market),base=sum(items,p=>p.cost*p.units)
@@ -113,7 +113,7 @@ export function Balance({data,items,demo,hidden,hide,account,origins,info,histor
  <div className="seg">{periods.map(p=><button key={p} aria-pressed={p===period} onClick={()=>change(p)}>{p}</button>)}</div></div>
  <div className="amount">{hidden?"••••••":<Rolling text={usd(total)}/>}</div>
  <div className="flex performance"><span className={delta<0?"down":"up"}>{hidden?"••••":usd(delta,true)}</span>{(has?dots[0].value:base)>0&&<span className={"percent "+(delta<0?"down":"up")}>{pct(rate,true)}</span>}<span className="period">{type}</span></div>
- {!demo&&<DailyLink data={data} hidden={hidden} account={account} open={daily}/>}
+ {!demo&&<DailyLink data={data} receipts={receipts} hidden={hidden} account={account} open={daily}/>}
  {has||(!all&&dots.length===1)?<Performance key={scope+"-"+period} scope={scope} dots={dots} benchmark={benchmark} hidden={hidden} period={period}/>:<div className="emptyPlot">
  {dots.length===1?<><span className="firstMark">组合快照 · {dots[0].date}</span>
  <strong className="firstValue">{hidden?"••••••":usd(dots[0].value)}</strong>

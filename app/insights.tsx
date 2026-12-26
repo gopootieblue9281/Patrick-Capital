@@ -2,8 +2,9 @@
 import {useMemo,useState} from "react"
 import {Logo,colors} from "./ui"
 import {investmentView} from "./wealth"
-import {scopeSeries} from "./pulse"
+import {type Receipt,scopeSeries,incomeSeries} from "./pulse"
 import {CalendarReturns,Daily,Drawdown,Fold} from "./pulse-view"
+import {AnnualReview} from "./annual-review"
 import {AnnualIncome} from "./annual-income"
 import {ReturnsOverview,MatchPanel} from "./outcomes"
 import {ChevronDown} from "lucide-react"
@@ -58,7 +59,7 @@ function Ranking({report,hidden}:{report:ReturnType<typeof contributions>;hidden
 }
 
 const areas=["投资表现","持仓分析","风险分析"]
-type Props={data:Data;items:Pos[];hidden:boolean;demo:boolean;weights:FundControl;save:(d:Data)=>Promise<boolean>;busy:boolean;account?:string;book?:Book;income?:IncomeSource;manage:(date?:string)=>void;section:number;pickSection:(n:number,jump?:boolean)=>void;checks:Checks;archive?:ClosedArchive;seed?:AnnualSeed}
+type Props={review?:import("./year-end").YearReview;receipts?:Receipt[];data:Data;items:Pos[];hidden:boolean;demo:boolean;weights:FundControl;save:(d:Data)=>Promise<boolean>;busy:boolean;account?:string;book?:Book;income?:IncomeSource;manage:(date?:string)=>void;section:number;pickSection:(n:number,jump?:boolean)=>void;checks:Checks;archive?:ClosedArchive;seed?:AnnualSeed}
 
 function PerformanceView(props:Props&{series:Snapshot[];investment:Data}){
  const {data,hidden,items,series,manage,account,checks,book,income,demo}=props
@@ -68,11 +69,12 @@ function PerformanceView(props:Props&{series:Snapshot[];investment:Data}){
  const report=useMemo(()=>contributions(items,data,book,income,account),[items,data,book,income,account])
  if(demo)return <Ranking report={report} hidden={hidden}/>
  return <div className="vGrid vOverview">
-  <Comparison data={scoped} hidden={hidden} account={account} manage={manage} months={months} choose={choose}/>
-  <Daily {...{data:investment,hidden,account,manage}}/>
+  <Comparison feed={checks.feed} loaded={!!income} checking={checks.checkingMarket} data={scoped} hidden={hidden} account={account} manage={manage} months={months} choose={choose}/>
+  <Daily receipts={props.receipts} {...{data:investment,hidden,account,manage}}/>
   <CalendarReturns series={series} hidden={hidden}/>
   <section className="card module vExtra">
    <h2>更多明细</h2>
+   {!account&&props.review&&<AnnualReview report={props.review} hidden={hidden}/>}
    <Fold title="年度已实现收益" hint="卖出与股息"><AnnualIncome {...props}/></Fold>
    <Fold title="区间收益" hint="金额与收益率"><ReturnsOverview data={scoped} {...{hidden,months,manage,choose}} account={account}/></Fold>
    {!account&&<Fold title="同额投资对比" hint="指数模拟"><MatchPanel {...{data:investment,book,income,hidden,months,manage}} feed={checks.feed} checking={checks.checkingMarket} showMarket={checks.showMarket}/></Fold>}
@@ -86,7 +88,7 @@ export function Analyze(props:Props){
  const {data,items,hidden,demo,weights,account,section,pickSection}=props
  const look=useMemo(()=>resolveLook(data.look,demo?undefined:weights.state.files),[data.look,demo,weights.state.files])
  const investment=useMemo(()=>investmentView(data),[data])
- const series=useMemo(()=>scopeSeries(investment,account),[investment,account])
+ const series=useMemo(()=>incomeSeries(scopeSeries(investment,account),props.receipts??[],account),[investment,account,props.receipts])
  const risk=useMemo(()=>section===2?portfolioRisk(items,look):null,[section,items,look])
  return <div className="sectionStack rxRoot vRoot">
  <div className="rxSwitch" role="group" aria-label="组合分析视图">{areas.map((x,i)=>
