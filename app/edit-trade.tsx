@@ -3,7 +3,7 @@ import {useRef,useState} from "react"
 import {Check,RotateCcw} from "lucide-react"
 import {brokerLabel,fmt,levels,shareClass,symbols,usd,type Activity,type Book,type Data} from "./model"
 import {actionName,cents} from "./ledger"
-import {cashAt,changeOf,describe,tradingDay} from "./journal"
+import {cashAt,describe,tradingDay} from "./journal"
 import {revise,tierFor,type Change} from "./revise"
 import {Logo,Modal,Select} from "./ui"
 
@@ -17,7 +17,7 @@ function Preview({data,after,t}:{data:Data;after:Data;t:Activity}){
  const start=pos(data),end=pos(after)
  const price=(d:Data)=>pos(d)?usd(pos(d)!.cost):"—"
  const cash=(d:Data,a:string)=>usd(cashAt(d,a))
- const impact=(r?:Activity)=>r&&changeOf(r)?usd(changeOf(r),true):"无变化"
+ const impact=(r?:Activity)=>r&&r.kind!=="现金"?usd(r.paid*(r.action==="sell"?1:-1),true):"—"
  const count=after.snapshots.filter(s=>s.date>=t.posted&&s.needsValue).length
  const slot=(d:Data,r?:Activity)=>{const n=r&&tierFor(d,r)?.slot;return n&&n>0?"第 "+n+" 档":"—"}
  function line(name:string,a:string,b:string,force=false){
@@ -36,9 +36,9 @@ function Preview({data,after,t}:{data:Data;after:Data;t:Activity}){
    {line("持仓均价",price(data),price(after))}
    {line("加仓归档",slot(data,t),slot(after,row))}
   </>}
-  {line("账户现金",cash(data,t.account),cash(after,t.account))}
+  {line("旧账现金",cash(data,t.account),cash(after,t.account))}
   {t.other&&line(brokerLabel(t.other)+" 现金",cash(data,t.other),cash(after,t.other))}
-  {line("组合资金进出",impact(t),impact(row),true)}
+  {t.kind!=="现金"&&line("现金变动",impact(t),impact(row),true)}
  </div>
  {count>0&&<p className="notice">{count} 期快照缺少对应价格。保留原市值，核实前暂停相关业绩计算。</p>}
  <small>从原入账日 {t.posted} 起重算受影响的持仓、资金和组合快照。每月全资产历史保持不变。操作仅修改网站记录。</small>
@@ -54,13 +54,13 @@ export function EditTrade({data,t,remove,raw,prices,save,busy,back,done}:EditPro
  const [price,setPrice]=useState(String(t.price))
  const [input,setInput]=useState(String(cash||dollars?t.paid:t.units))
  const [exact,setExact]=useState(dollars&&Math.abs(t.units-t.paid/t.price)>1e-12?String(t.units):"")
- const [funding,setFunding]=useState(t.funding)
+ const funding=t.funding
  const [review,setReview]=useState(remove),[error,warn]=useState("")
  const saving=useRef(false)
  const paid=cash||dollars?+input:cents(+price*+input)/100
  const units=dollars?(exact?+exact:+input/+price):+input
  const patch:Change={date,units,price:+price,paid,funding,slot:slot===(prior??0)?undefined:slot}
- const changed=date!==t.date||Math.abs(units-t.units)>1e-12||+price!==t.price||paid!==t.paid||funding!==t.funding||patch.slot!==undefined
+ const changed=date!==t.date||Math.abs(units-t.units)>1e-12||+price!==t.price||paid!==t.paid||patch.slot!==undefined
  let after:Data|undefined,problem=""
  if(review){
   try{after=revise(data,t.id,remove?null:patch,raw,prices)}
@@ -98,10 +98,6 @@ export function EditTrade({data,t,remove,raw,prices,save,busy,back,done}:EditPro
      </div>
      {dollars?<label>实际成交数量（选填）<input aria-label="实际成交数量" type="number" min=".000000000001" step="any" inputMode="decimal" value={exact} onChange={e=>setExact(e.target.value)} placeholder={+price&&+input?"约 "+fmt(+input/+price,12,0):"按金额和单价推算"}/></label>:
       <div className="flex between"><span>成交金额</span><b>{usd(paid)}</b></div>}
-     <div className="seg wide" aria-label="更改资金来源">
-      <button type="button" aria-pressed={funding==="external"} onClick={()=>setFunding("external")}>{buying?"组合外资金":"转出组合"}</button>
-      <button type="button" aria-pressed={funding==="cash"} onClick={()=>setFunding("cash")}>{buying?"账户内已有资金":"留在账户"}</button>
-     </div>
      <label>成交日（{btc?"北京":"美东"}）<input type="date" required value={date} onChange={e=>day(e.target.value)} max={max<t.posted?max:t.posted}/></label>
      {buying&&symbol&&<div className="accountField">加仓归档<Select value={String(slot)} label="调整加仓归档" extra="fieldSelect above" onChange={v=>setSlot(+v)}
        options={[{id:"0",name:"普通买入"},...(prior!==undefined&&prior<0?[{id:String(prior),name:prior===-2?"定投":"档外加仓"}]:[]),

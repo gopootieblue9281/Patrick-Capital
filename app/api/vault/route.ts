@@ -3,7 +3,7 @@ import {okxQuote,okxHighs} from "../../okx"
 import {env} from "cloudflare:workers"
 import {cachedFunds,syncFunds} from "./funds"
 import {handleMarket} from "./market"
-import {accountOrigins,withLastAccounts,incomeSource,bookSchema,closedArchiveSchema,annualSeedSchema,restorePlans,blank,schema,importBatch,addBatch,historySchema,withHistoryItems} from "../../model"
+import {accountOrigins,withLastAccounts,incomeSource,extendIncome,bookSchema,closedArchiveSchema,annualSeedSchema,restorePlans,blank,schema,importBatch,addBatch,historySchema,withHistoryItems} from "../../model"
 import {getChatGPTUser,chatGPTSignInPath} from "../../chatgpt-auth"
 export const dynamic="force-dynamic"
 const bytes=(v:string)=>new TextEncoder().encode(v)
@@ -64,6 +64,15 @@ async function api(req:Request){
  try{
   if(env.ANNUAL_HISTORY)annualSeed=annualSeedSchema.parse(JSON.parse(env.ANNUAL_HISTORY))
  }catch{console.warn("Invalid annual income history")}
+ // Runtime-only receipts are restricted to authenticated owner reads.
+ // No balance, trade, or monthly snapshot is written by this overlay.
+ if(income&&env.DIVIDEND_SUPPLEMENT){
+  try{
+   income=extendIncome(income,JSON.parse(env.DIVIDEND_SUPPLEMENT),[
+    ...(annualSeed?.income.rows??[]),...(closedArchive?.confirmed.rows??[])
+   ])
+  }catch{console.warn("Invalid supplemental dividend history")}
+ }
  let archive
  if(env.FULL_ASSET_HISTORY){
  try{archive=historySchema.parse(JSON.parse(env.FULL_ASSET_HISTORY))}catch{}
@@ -90,16 +99,16 @@ async function api(req:Request){
  run("UPDATE vault SET payload=?,version=version+1 WHERE id=1 AND version=? AND epoch=? AND NOT EXISTS(SELECT 1 FROM attempts WHERE slot=?)",payload,row.version,info!.epoch,slot),
  run("INSERT OR IGNORE INTO attempts(slot,until,n) SELECT ?,?,1 WHERE EXISTS(SELECT 1 FROM vault WHERE id=1 AND version=? AND payload=?)",slot,Number.MAX_SAFE_INTEGER,row.version+1,payload)
  ])
- if(changed[0].meta.changes)return send({mode:"open",disclosures,income,book,closedArchive,annualSeed,archive,version:row.version+1,portfolio:checked.data,origins:opening(checked.data),remember:true})
+ if(changed[0].meta.changes)return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:row.version+1,portfolio:checked.data,origins:opening(checked.data),remember:true})
  const latest=await run("SELECT version,payload FROM vault WHERE id=1 AND epoch=?",info!.epoch).first<Rec>()
  if(!latest)return send({mode:"locked"})
  const current=withLastAccounts(JSON.parse(latest.payload))
- return send({mode:"open",disclosures,income,book,closedArchive,annualSeed,archive,version:latest.version,portfolio:current,origins:opening(current),remember:true})
+ return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:latest.version,portfolio:current,origins:opening(current),remember:true})
  }
  }
  }
  }
- return send({mode:"open",disclosures,income,book,closedArchive,annualSeed,archive,version:row.version,portfolio,origins:opening(portfolio),hasDraft:!!env.BROKER_IMPORT_DRAFT,remember:true})
+ return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:row.version,portfolio,origins:opening(portfolio),hasDraft:!!env.BROKER_IMPORT_DRAFT,remember:true})
  }
  if(action==="funds.open"||action==="funds.refresh"){
   try{return send({disclosures:await syncFunds(db,action==="funds.refresh")})}

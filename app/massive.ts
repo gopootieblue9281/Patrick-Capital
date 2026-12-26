@@ -1,4 +1,4 @@
-import {marketPlan,marked,withBenchmark,symbols,type Data,type SymbolETF,type Pos} from "./model"
+import {marketPlan,marked,withBenchmark,symbols,shareClass,type Data,type SymbolETF,type Pos} from "./model"
 import {stockTape,type HighTape} from "./price-highs"
 const eastern=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
 const local=(ms:number)=>Object.fromEntries(eastern.formatToParts(ms).map(p=>[p.type,p.value]))
@@ -17,7 +17,7 @@ type Bar={c:number;h?:number;t:number;T?:string}
 type History={highs:Map<string,number>;closes:Map<string,number>;day:string;close:number;peak:number;peakDay:string;kind:"high"|"close"}
 // Common US trading days only. No user data in this series.
 export type EtfCloses=Record<string,[number,number]>
-export type Cache={highs?:Record<string,HighTape>;closes?:EtfCloses;date:string;checked:number;prices:Record<string,number>;missing:string[]}
+export type Cache={reinvestment?:import("./benchmark").Reinvestment;distributionCheck?:number;highs?:Record<string,HighTape>;closes?:EtfCloses;date:string;checked:number;prices:Record<string,number>;missing:string[]}
 
 export const eligible=(p:Pos)=>p.kind==="个股"||p.kind==="指数基金"
 const stocks=(d:Data)=>[...new Set(d.positions.filter(eligible).map(p=>p.ticker))]
@@ -70,7 +70,140 @@ async function history(symbol:string,key:string,to:string,timeout=8500):Promise<
  if(!day||day<shift(to,-7))throw new Problem(symbol+" 的近期收盘数据不完整，请稍后再试。")
  return {day,close,peak,peakDay,kind,closes,highs}
 }
-export async function getDaily(key:string,portfolio:Data,through:string,last?:Cache){
+// Only the two public benchmark symbols are sent. No portfolio dates, holdings
+// or API keys enter URLs. An incomplete response cannot imply zero distributions.
+type Distribution={id?:string;ticker:string;currency:string;ex_dividend_date:string;split_adjusted_cash_amount?:number;cash_amount:number}
+async function distributions(key:string,ticker:SymbolETF,from:string,through:string){
+ const search=new URLSearchParams({ticker,"ex_dividend_date.gte":from,"ex_dividend_date.lte":through,sort:"ex_dividend_date.asc",limit:"100"})
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),4800)
+ try{
+  const response=await fetch("https://api.massive.com/stocks/v1/dividends?"+search,{
+   headers:{Authorization:"Bearer "+key,Accept:"application/json"},credentials:"omit",
+   redirect:"manual",referrerPolicy:"no-referrer",signal:ctrl.signal})
+  if(!response.ok)throw Error("Dividend feed unavailable")
+  const body=await response.json() as {status?:string;results?:Distribution[];next_url?:string}
+  if(body.next_url||body.status&&body.status!=="OK"||!Array.isArray(body.results)||!body.results.length)
+   throw Error("Incomplete distribution history")
+  return body.results
+ }finally{clearTimeout(timer)}
+}
+
+export function reinvestmentTape(closes:EtfCloses,through:string,records:Distribution[][]){
+ const dates=Object.keys(closes).filter(d=>d<=through).sort()
+ const from=dates[0]
+ if(!from||!closes[through]||records.length!==2)throw Error("Incomplete quotes")
+ const days=new Map<string,number[]>()
+ for(const [i,symbol] of ["VOO","QQQM"].entries()){
+  const seen=new Set<string>()
+  let last=from
+  for(const entry of records[i]){
+   const day=entry.ex_dividend_date
+   const amount=entry.split_adjusted_cash_amount??entry.cash_amount
+   if(entry.ticker!==symbol||entry.currency!=="USD"||!valid(amount)||day<from||day>through||
+      !closes[day]||!valid(closes[day][i]))throw Error("Unpaired dividend")
+   if(entry.id&&seen.has(entry.id))throw Error("Duplicate dividend")
+   if(entry.id)seen.add(entry.id)
+   if(Date.parse(day)-Date.parse(last)>130*86400000)throw Error("Incomplete quarter")
+   last=day
+   const pair=days.get(day)??[0,0]
+   pair[i]+=amount
+   days.set(day,pair)
+  }
+  if(!records[i].length||Date.parse(through)-Date.parse(last)>130*86400000)throw Error("Missing distribution history")
+ }
+ const events=Array.from(days,([day,[a,b]])=>({day,voo:1+a/closes[day][0],qqqm:1+b/closes[day][1]}))
+ return {from,through,events:events.sort((a,b)=>a.day.localeCompare(b.day))}
+}
+export async function addDistributions(key:string,cache:Cache){
+ const closes=cache.closes,date=cache.date
+ if(!closes||!closes[date]||cache.reinvestment?.through===date)return cache
+ const from=Object.keys(closes).sort()[0]
+ if(!from||Date.parse(date)-Date.parse(from)<120*86400000)return cache
+ const out={...cache,distributionCheck:Date.now()}
+ try{
+  const rows=await Promise.all(symbols.map(ticker=>distributions(key,ticker,from,date)))
+  out.reinvestment=reinvestmentTape(closes,date,rows)
+ }catch{ /* Preserve previously verified coverage and raw prices on a feed failure. */ }
+ return out
+}
+// 2026-12-31 16:00 America/New_York. Only the requested year is enabled.
+// A year-end valuation is a separate read model, not a trade or an overwrite
+// of the portfolio, ETF benchmark or the user's monthly history.
+export const closingTime=Date.parse("2026-12-31T21:00:00Z")
+const finalDay="2026-12-31"
+export function closingBasis(d:Data,now:number){
+ if(now<closingTime||d.closing2026||!d.positions.length||d.journal?.some(t=>t.date>finalDay))return
+ const last=d.snapshots.findLast(s=>s.date<=finalDay)
+ const lots=last?.lots
+ const assets=d.positions.filter(p=>p.kind!=="现金")
+ if(!last||last.needsValue||!assets.length)return
+ if(d.asOf>finalDay){
+  if(!lots||lots.filter(l=>l[1]).length!==assets.length)return
+  const remainder=lots.slice()
+  for(const p of assets){
+   const index=remainder.findIndex(([a,s,u])=>a===p.account&&shareClass(s)===shareClass(p.ticker)&&Math.abs(u-p.units)<1e-10)
+   if(index<0)return
+   remainder.splice(index,1)
+  }
+ }
+ return {last,assets}
+}
+export function closingMark(d:Data,prices:Record<string,number>,day:string,now:number):Data["closing2026"]{
+ if(day!==finalDay||!valid(prices.VOO)||!valid(prices.QQQM))return
+ const basis=closingBasis(d,now)
+ if(!basis)return
+ const {last,assets}=basis
+ const positions:Pos[]=[]
+ const pendingBTC=[]
+ for(const p of assets){
+  let price=prices[p.ticker]
+  if(p.kind==="数字资产"){
+   if(p.ticker!=="BTC")return
+   const stored=last.date===finalDay&&last.lots?.find(([a,s,u])=>a===p.account&&s===p.ticker&&u===p.units)
+   if(!stored){
+    const {id,name,account,units,cost}=p
+    pendingBTC.push({id,name,account,units,cost})
+    continue
+   }
+   price=stored[3]
+  }
+  if(!valid(price))return
+  positions.push({...p,referenceDate:finalDay,price,quoteTime:undefined})
+ }
+ return {positions,voo:prices.VOO,qqqm:prices.QQQM,missingCrypto:!!pendingBTC.length,pendingBTC:pendingBTC.length?pendingBTC:undefined}
+}
+
+// 1D spot bars are UTC+8; "after" means strictly before the supplied timestamp.
+// Use the confirmed close only. No lot size, account data or credentials leave the site.
+async function btcYearClose(){
+ const start=Date.parse("2026-12-31T00:00:00+08:00")
+ const finish=start+86400000
+ if(Date.now()<finish)return
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),3500)
+ try{
+  const response=await fetch("https://www.okx.com/api/v5/market/history-candles?instId=BTC-USDT&bar=1D&after="+finish+"&limit=3",{
+   signal:ctrl.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"manual"})
+  if(!response.ok)return
+  const result=await response.json() as {code:string;data?:unknown[][]}
+  if(result?.code!=="0"||!Array.isArray(result.data))return
+  const row=result.data.find(r=>Array.isArray(r)&&Number(r[0])===start&&r[8]==="1")
+  if(!row)return
+  const value=Number(row[4])
+  if(value>0&&value<=1e12&&Number(row[3])>0&&Number(row[3])<=value&&value<=Number(row[2]))return value
+ }catch{ /* Missing history cannot overwrite today's quote or block equities. */ }
+ finally{clearTimeout(timer)}
+}
+// A later visit can complete a missing year-end BTC mark using only the
+// original lot metadata, even after subsequent purchases or sales.
+export async function completeClosingBTC(mark:NonNullable<Data["closing2026"]>){
+ if(mark.btcDaily||(!mark.pendingBTC?.length&&!mark.positions.some(p=>p.ticker==="BTC")))return mark
+ const price=await btcYearClose()
+ if(!price)return mark
+ const positions:Pos[]=mark.positions.map(p=>p.ticker==="BTC"&&p.kind==="数字资产"?{...p,price}:p)
+ for(const lot of mark.pendingBTC??[])positions.push({...lot,kind:"数字资产",ticker:"BTC",referenceDate:finalDay,price})
+ return {...mark,positions,missingCrypto:false,btcDaily:true,pendingBTC:undefined}
+}
+export async function getDaily(key:string,portfolio:Data,through:string,last?:Cache,includeDistributions=false){
  const explain=(e:unknown)=>e instanceof Problem?e.message:"未能读取行情。"
  let VOO:History
  try{VOO=await history("VOO",key,through)}
@@ -110,6 +243,7 @@ export async function getDaily(key:string,portfolio:Data,through:string,last?:Ca
  }
  const missing=["QQQM",...extras].filter(s=>!prices[s])
  const highs:Record<string,HighTape>={}
+ let highRequests=0
  const days=Array.from(VOO.closes.keys()).sort()
  for(const s of symbols){
   const h=series[s]
@@ -121,10 +255,30 @@ export async function getDaily(key:string,portfolio:Data,through:string,last?:Ca
   if(!prices[s]){if(old)highs[s]=old;continue}
   highs[s]=stockTape(s,date,prices[s],days,high?new Map([[date,high]]):new Map(),old)
  }
+ // If the first visit follows another session, use a dated market-wide close
+ // and the paired ETF histories. Never substitute current prices.
+ let closing=portfolio.closing2026
+ const closeVOO=VOO.closes.get(finalDay),closeQQQM=series.QQQM?.closes.get(finalDay)
+ if(!closing&&date===finalDay&&!missing.length)closing=closingMark(portfolio,prices,date,Date.now())
+ if(!closing&&date>finalDay&&closeVOO&&closeQQQM&&closingBasis(portfolio,Date.now())){
+  try{
+   const locked:Record<string,number>={VOO:closeVOO,QQQM:closeQQQM}
+   if(extras.length){
+    highRequests++
+    const barsAtClose=await bars(key,"grouped/locale/us/market/stocks/"+finalDay+"?adjusted=true&include_otc=false",undefined,4300)
+    const values=new Map(barsAtClose.filter(b=>b.T&&tradeDate(b.t,"grouped")===finalDay&&valid(b.c)).map(b=>[b.T,b.c]))
+    for(const symbol of extras){
+     const value=values.get(symbol)??values.get(symbol.replace("-","."))
+     if(value)locked[symbol]=value
+    }
+   }
+   closing=closingMark(portfolio,locked,finalDay,Date.now())
+  }catch{ /* Never block the normal daily update for missing year-end data. */ }
+ }
  // Use existing bars first. On gaps or expiry of a 52-week record only,
  // share the two remaining Basic requests. Never delay/replace a valid close
  // on a failed supplement. No amounts, accounts or transaction dates in URLs.
- if(!missing.length&&days.length>=235&&VOO.highs.size>=235){
+ if(!highRequests&&!missing.length&&days.length>=235&&VOO.highs.size>=235){
   // A missed visit can leave the same one or two missing sessions on
   // every position. Fill each session once for the whole market.
   const gaps=new Map<string,string[]>()
@@ -143,6 +297,7 @@ export async function getDaily(key:string,portfolio:Data,through:string,last?:Ca
    const tape=highs[s]
    return tape&&tape.checked!==date&&(!tape.year||(!tape.all&&tape.verified))&&/^[A-Z][A-Z0-9.-]{0,14}$/.test(s)
   }).sort((a,b)=>(highs[a].checked??"").localeCompare(highs[b].checked??""))
+  highRequests=catchUp.length+Math.min(need.length,2-catchUp.length)
   await Promise.all([...catchUp.map(async day=>{
    try{
     const daily=await bars(key,"grouped/locale/us/market/stocks/"+day+"?adjusted=true&include_otc=false",undefined,3850)
@@ -170,7 +325,9 @@ export async function getDaily(key:string,portfolio:Data,through:string,last?:Ca
    if(high)highs[s]=stockTape(s,date,prices[s],days,new Map([[date,high]]),old)
   }
  }
- const cache:Cache={date,checked:Date.now(),prices,missing,highs}
+ let cache:Cache={date,checked:Date.now(),prices,missing,highs}
+ if(last?.reinvestment)cache.reinvestment=last.reinvestment
+ if(last?.distributionCheck&&last.date===date)cache.distributionCheck=last.distributionCheck
  // The daily requests already contain both histories. Reuse their paired
  // closes for dated trades, without requesting a single private symbol/date.
  if(series.QQQM){
@@ -180,6 +337,8 @@ export async function getDaily(key:string,portfolio:Data,through:string,last?:Ca
    if(qqqm&&day<=date)closes[day]=[voo,qqqm]
   }
   cache.closes=closes
+  // At most five Basic requests per refresh, including high-price repairs.
+  if(includeDistributions&&!highRequests&&!missing.length)cache=await addDistributions(key,cache)
  }
  const next:Data={...portfolio,plans:{...portfolio.plans},positions:portfolio.positions.map(p=>
    eligible(p)&&prices[p.ticker]?{...p,price:prices[p.ticker],referenceDate:undefined}:p)}
@@ -190,6 +349,7 @@ export async function getDaily(key:string,portfolio:Data,through:string,last?:Ca
  if(h.peak>=old.high){plan.peakDate=h.peakDay;plan.peakSource=h.kind}
  next.plans[s]=plan
  }
+ if(closing&&(!portfolio.closing2026||closing.missingCrypto))next.closing2026=await completeClosingBTC(closing)
  const hasPrices=next.positions.some(p=>eligible(p)&&!!prices[p.ticker])
  const changed=next.positions.some((p,i)=>p.price!==portfolio.positions[i].price)
  const shouldMark=hasPrices&&!missing.length&&(changed||last?.date!==date||!!last?.missing.length)
@@ -200,7 +360,7 @@ export async function getDaily(key:string,portfolio:Data,through:string,last?:Ca
 
 
 export async function directDaily(key:string,data:Data){
- const result=await getDaily(key,data,latestAllowed(Date.now()))
+ const result=await getDaily(key,data,latestAllowed(Date.now()),undefined,true)
  const {date,prices}=result.cache
  result.next.positions=result.next.positions.map(p=>eligible(p)&&prices[p.ticker]?{...p,referenceDate:date}:p)
  return result
