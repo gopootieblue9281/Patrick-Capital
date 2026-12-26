@@ -49,6 +49,8 @@ export type Snapshot=z.infer<typeof snapshot>
 // The full-asset ledger includes off-platform assets. Never rebuild it from live positions.
 const historyItem=z.object({name:str,usd:amount,cny:amount.optional(),weight:z.number().min(0).max(100).optional()})
 const fullSnapshot=z.object({
+ // A point-in-time bridge for new manual snapshots. Never attached retroactively.
+ capture:z.object({invested:amount,flow:z.number().finite(),dayPurchases:z.number().finite(),dayIncome:amount}).optional(),
  date,total:amount,cny:amount.optional(),rate:z.string().regex(/^\d{1,6}(?:\.\d{1,8})?$/).optional(),
  note:z.string().max(300).optional(),items:z.array(historyItem).min(1).max(350).optional()
 }).refine(row=>{
@@ -86,6 +88,37 @@ export function eventKey([day,ticker,account,kind]:IncomeEvent){
 export const eventList=z.array(incomeEvent).max(3000).refine(a=>new Set(a.map(eventKey)).size===a.length)
 export const incomeSource=z.object({asOf:date,rows:eventList}).refine(x=>x.rows.every(r=>r[0]<=x.asOf))
 export type IncomeSource=z.infer<typeof incomeSource>
+
+// A receipt may be confirmed before its broker is known. Reconcile only
+// provisional entries, never combine payouts from two confirmed brokers.
+export const unassignedBroker="券商未确认"
+export const isUnassigned=(account:string)=>account===unassignedBroker||account==="待核"
+const receiptId=(e:IncomeEvent)=>JSON.stringify([e[0],shareClass(e[1]),e[4]])
+export function reconcileReceipts(rows:IncomeEvent[]){
+ const seen=new Set(rows.filter(e=>e[3]==="dividend"&&!isUnassigned(e[2])).map(receiptId))
+ return rows.filter(e=>{
+  if(e[3]!=="dividend"||!isUnassigned(e[2]))return true
+  const id=receiptId(e)
+  if(seen.has(id))return false
+  seen.add(id)
+  return true
+ })
+}
+export function extendIncome(base:IncomeSource,extra:unknown,archives:IncomeEvent[]=[]):IncomeSource{
+ const batch=incomeSource.parse(extra)
+ if(batch.rows.some(e=>e[3]!=="dividend"))throw Error("Expected dividend receipts")
+ const records=new Map(base.rows.map(e=>[eventKey(e),e]))
+ for(const e of batch.rows){
+  // Named records from the dividend archives take priority over an
+  // otherwise identical unassigned payment. Keep primary entries intact.
+  const matches=isUnassigned(e[2])?archives.filter(row=>row[3]==="dividend"&&!isUnassigned(row[2])&&receiptId(row)===receiptId(e)):[]
+  for(const receipt of matches.length?matches:[e]){
+   const key=eventKey(receipt)
+   if(!records.has(key))records.set(key,receipt)
+  }
+ }
+ return incomeSource.parse({asOf:base.asOf>batch.asOf?base.asOf:batch.asOf,rows:reconcileReceipts([...records.values()])})
+}
 // A fill keeps its exchange date. 'posted' records when it first changed
 // the live portfolio and its Beijing valuation. Imported journals stay read-only.
 export const activity=z.object({
@@ -311,7 +344,7 @@ export function simulateOrder(items:Pos[],pos:Group,buy:boolean,inside:boolean,i
   !buy&&n>pos.units?"卖出数量超过当前持仓":""
  const cash=sum(items.filter(x=>x.kind==="现金"),market)
  const total=sum(items,market)
- const current=pos.rows.every(r=>r.price===pos.rows[0].price)?pos.rows[0].price:pos.price
+ const current=pos.rows.length&&pos.rows.every(r=>r.price===pos.rows[0].price)?pos.rows[0].price:pos.price
  const custom=buy&&entry!==undefined&&entry!==""
  const price=custom?Number(entry):current
  const priceError=!(price>0&&price<=1e12)||custom&&!/^(?:[0-9]+(?:[.][0-9]{0,8})?|[.][0-9]{1,8})$/.test(entry)
@@ -325,7 +358,7 @@ export function simulateOrder(items:Pos[],pos:Group,buy:boolean,inside:boolean,i
  const sim={next,share:ratio(pos.value+delta,next),previous:ratio(pos.value,total)}
  const problem=priceError?"请输入大于零的买入价，最多 8 位小数":error||(!Number.isFinite(value)||value>1e12||!(value>0)||!Number.isFinite(units)||!Number.isFinite(sim.next)?"交易金额超出范围":buy&&inside&&value>cash+1e-9?"可用现金不足":"")
  const average=!problem&&buy&&pos.rows.every(p=>p.cost>0)?(pos.base+value)/(pos.units+units):null
- const costChange=average===null?null:average-pos.cost
+ const costChange=average===null||!pos.units?null:average-pos.cost
  const recovery=average===null?null:Math.max(0,ratio(average-price,price))
  const weights=kinds.map(kind=>{
   const before=sum(items.filter(x=>x.kind===kind),market)
@@ -567,7 +600,13 @@ export function securityHistory(book:Book,plans:Data["plans"],symbol:string,acco
 }
 
 export function affectedCompanies(items:Pos[],look:Data["look"],kind:Pos["kind"],ticker:string){
- const base=exposure(items,look).rows
+ // For an ETF not yet held, a zero-value row exposes its weights without
+ // adding a cent. Keep any existing direct or indirect exposure as the base.
+ const source=kind==="指数基金"&&!items.some(x=>x.ticker===ticker)?
+  [...items,{id:"preview",ticker,name:ticker,kind,account:"",units:1,cost:0,price:0}]:items
+ const base=exposure(source,look).rows
+ if(kind==="个股"&&!base.some(row=>row.ticker===issuerTicker(ticker)))
+  base.push({ticker:issuerTicker(ticker),value:0,direct:0,indirect:0,via:[],shares:[]})
  return base.map(x=>{
   const weight=kind==="个股"?Number(issuerTicker(ticker)===x.ticker):sum(x.via.filter(p=>p.fund===ticker),p=>p.weight)/100
   return {...x,weight}

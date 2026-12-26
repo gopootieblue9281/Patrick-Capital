@@ -1,4 +1,4 @@
-import {type Book,type Data,type IncomeEvent,type IncomeSource,type Pos,brokerName,eventKey,groups,securityHistory,shareClass,sum} from "./model"
+import {type Book,type Data,type IncomeEvent,type IncomeSource,type Pos,brokerName,eventKey,reconcileReceipts,groups,securityHistory,shareClass,sum} from "./model"
 
 export type Flow="closed"|"dividend"
 export type View="holdings"|Flow
@@ -8,8 +8,10 @@ export const byDate=(a:IncomeEvent,b:IncomeEvent)=>b[0].localeCompare(a[0])||a[1
 export const matchesAccount=(a:string,b?:string)=>b===undefined||brokerName(a)===brokerName(b)
 export const totalCents=(rows:IncomeEvent[])=>sum(rows,r=>r[4])
 export function mergeEntries(source:IncomeSource|undefined,personal:IncomeEvent[]=[]){
- const original=new Map((source?.rows??[]).map(r=>[eventKey(r),r]))
- const extras=personal.filter(r=>!original.has(eventKey(r)))
+ const all=source?.rows??[]
+ const active=new Set(reconcileReceipts([...all,...personal]))
+ const original=new Map(all.filter(r=>active.has(r)).map(r=>[eventKey(r),r]))
+ const extras=personal.filter(r=>active.has(r)&&!original.has(eventKey(r)))
  const conflicts=personal.filter(r=>{
   const prior=original.get(eventKey(r))
   return prior&&(prior[4]!==r[4]||prior[3]!==r[3])

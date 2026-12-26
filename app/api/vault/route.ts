@@ -3,7 +3,7 @@ import {okxQuote,okxHighs} from "../../okx"
 import {env} from "cloudflare:workers"
 import {cachedFunds,syncFunds} from "./funds"
 import {handleMarket} from "./market"
-import {accountOrigins,withLastAccounts,incomeSource,bookSchema,closedArchiveSchema,annualSeedSchema,restorePlans,blank,schema,importBatch,addBatch,historySchema,withHistoryItems} from "../../model"
+import {accountOrigins,withLastAccounts,incomeSource,extendIncome,bookSchema,closedArchiveSchema,annualSeedSchema,restorePlans,blank,schema,importBatch,addBatch,historySchema,withHistoryItems} from "../../model"
 import {getChatGPTUser,chatGPTSignInPath} from "../../chatgpt-auth"
 export const dynamic="force-dynamic"
 const bytes=(v:string)=>new TextEncoder().encode(v)
@@ -64,6 +64,15 @@ async function api(req:Request){
  try{
   if(env.ANNUAL_HISTORY)annualSeed=annualSeedSchema.parse(JSON.parse(env.ANNUAL_HISTORY))
  }catch{console.warn("Invalid annual income history")}
+ // Runtime-only receipts are restricted to authenticated owner reads.
+ // No balance, trade, or monthly snapshot is written by this overlay.
+ if(income&&env.DIVIDEND_SUPPLEMENT){
+  try{
+   income=extendIncome(income,JSON.parse(env.DIVIDEND_SUPPLEMENT),[
+    ...(annualSeed?.income.rows??[]),...(closedArchive?.confirmed.rows??[])
+   ])
+  }catch{console.warn("Invalid supplemental dividend history")}
+ }
  let archive
  if(env.FULL_ASSET_HISTORY){
  try{archive=historySchema.parse(JSON.parse(env.FULL_ASSET_HISTORY))}catch{}
