@@ -98,7 +98,7 @@ function Performance({dots,benchmark,hidden,period,selected,scope}:{scope?:strin
  <small>{point.date}{point.origin?" · 导入参考":point.live?" · 当前估值":""}</small><strong>{hidden?"••••••":usd(point.value)}</strong>{include&&<small>{benchmark==="sp"?"标普 500":"纳斯达克 100"}<br/>{hidden?"••••••":usd(point.ref!)}</small>}</div>}
  </div>
 }
-export function Balance({data,receipts,items,demo,hidden,hide,account,origins,info,history,compare,daily}:{receipts?:import('./pulse').Receipt[],daily:()=>void,compare:()=>void,history:()=>void,data:Data,items:Pos[],demo:boolean,hidden:boolean,hide:()=>void,account?:string,origins:AccountOrigin[],info:()=>void}){
+export function Balance({data,receipts,items,demo,hidden,hide,account,origins,info,history}:{receipts?:import('./pulse').Receipt[],history:()=>void,data:Data,items:Pos[],demo:boolean,hidden:boolean,hide:()=>void,account?:string,origins:AccountOrigin[],info:()=>void}){
  const all=!account,scope=account?brokerLabel(account):"我的组合"
  const [period,change]=useState("1年"),[benchmark,setBench]=useState("sp")
  const total=sum(items,market),base=sum(items,p=>p.cost*p.units)
@@ -113,7 +113,7 @@ export function Balance({data,receipts,items,demo,hidden,hide,account,origins,in
  <div className="seg">{periods.map(p=><button key={p} aria-pressed={p===period} onClick={()=>change(p)}>{p}</button>)}</div></div>
  <div className="amount">{hidden?"••••••":<Rolling text={usd(total)}/>}</div>
  <div className="flex performance"><span className={delta<0?"down":"up"}>{hidden?"••••":usd(delta,true)}</span>{(has?dots[0].value:base)>0&&<span className={"percent "+(delta<0?"down":"up")}>{pct(rate,true)}</span>}<span className="period">{type}</span></div>
- {!demo&&<DailyLink data={data} receipts={receipts} hidden={hidden} account={account} open={daily}/>}
+ {!demo&&<DailyLink data={data} receipts={receipts} hidden={hidden} account={account}/>}
  {has||(!all&&dots.length===1)?<Performance key={scope+"-"+period} scope={scope} dots={dots} benchmark={benchmark} hidden={hidden} period={period}/>:<div className="emptyPlot">
  {dots.length===1?<><span className="firstMark">组合快照 · {dots[0].date}</span>
  <strong className="firstValue">{hidden?"••••••":usd(dots[0].value)}</strong>
@@ -124,7 +124,6 @@ export function Balance({data,receipts,items,demo,hidden,hide,account,origins,in
  {!all&&dots.length===1&&<small>首个估值日</small>}
  {dots[0]?.origin&&<small className="originNote">含导入参考</small>}
  {offerBenchmark&&<Select value={benchmark} onChange={setBench} label="对比基准" extra="plain bench above" options={[{id:"sp",name:"标普 500"},{id:"ndx",name:"纳斯达克 100"},{id:"none",name:"不对比"}]} icon={benchmark==="none"?null:<i className="dashed"/>}/>}
- {!demo&&all&&<button type="button" className="textButton compareLink" onClick={compare}>业绩基准对比</button>}
  <button className="icon tiny end" aria-label="走势说明" title="走势说明" onClick={info}><Info size={17}/></button></div>
  </section>
 }
@@ -209,7 +208,7 @@ export function AssetHistory({records,hidden,busy,save}:{records:Records;hidden:
  const view=(n:number)=>hidden?"••••••":usd(n)
  const dots=records.map(x=>({date:x.date,value:x.total}))
  return <section className="card archiveCard" id="full-history">
- <div className="flex between"><h2>全资产历史</h2><button className="secondary" onClick={()=>edit(today())}>记录快照</button></div>
+ <div className="flex between"><h2>全资产快照</h2><button className="secondary" onClick={()=>edit(today())}>记录快照</button></div>
  <small>含现金、美股、QDII 和 BTC · 美元折算</small>
  <div className="archiveBody"><div>
  <small>{selected.date} · 资产总额</small>
@@ -229,7 +228,6 @@ export function AssetHistory({records,hidden,busy,save}:{records:Records;hidden:
  <div className="seg" role="group" aria-label="全资产历史视图">{["资产总额","配置演变"].map((v,i)=><button key={v} type="button" aria-pressed={mix===(i===1)} onClick={()=>setMix(i===1)}>{v}</button>)}</div>
  {mix?<MixChart records={records} index={ix} select={choose} hidden={hidden}/>:<Performance dots={dots} selected={ix} benchmark="none" hidden={hidden} period="全部"/>}
  </div>}</div>
- <small>仅连接已记录的快照。变动包含出入金和汇率影响，不代表投资收益率。日常组合估值不会写入这里。</small>
  {detail&&<RecordDetail rows={records} index={ix} hidden={hidden} select={choose}
    close={()=>show(false)} addItems={()=>{show(false);edit(selected.date)}}/>}
  {editing&&<RecordEditor rows={records} start={editing} hidden={hidden} busy={busy} close={()=>edit("")}

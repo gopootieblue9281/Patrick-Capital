@@ -1,7 +1,3 @@
-.pcShortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px 0;border-radius:16px}
-.pcShortcuts button{display:flex;justify-content:center;align-items:center;gap:8px;min-height:45px;position:relative;color:var(--green);font-size:.9375rem;font-weight:540;border-radius:11px;margin-inline:5px}
-.pcShortcuts button+button:before{content:"";position:absolute;left:-5px;background:var(--divider);width:1px;height:19px}
-.pcShortcuts button:hover{background:var(--pos)}
 .modal.pcLedger{width:min(652px,calc(100vw - 26px));max-height:92dvh;overflow:hidden}
 .pcLedger .modalInner{--pc-edge:25px;display:flex;flex-direction:column;max-height:calc(92dvh - 4px);padding:20px 0 0}
 .pcLedger .modHead{flex:none;margin:-3px calc(var(--pc-edge) - 6px) 12px var(--pc-edge)}
@@ -113,9 +109,6 @@
  .pcRow summary{gap:8px}
  .pcRow summary>span:nth-child(3){max-width:8.3rem}
  .pcLedger .logo{width:30px;height:30px}
- .pcShortcuts button{gap:5px;font-size:.875rem;margin-inline:2px;min-height:42px}
- .pcShortcuts button+button:before{left:-2px}
- .pcShortcuts button svg{width:17px}
 }
 @media(max-width:395px){
  .pcLedger .modalInner{--pc-edge:13px}
@@ -132,12 +125,10 @@
  .pcCheck summary>span:not(.logo){font-size:.8125rem}
  .pcSplit b{font-size:1rem}
  .pcPreview>div{font-size:.84rem}
- .pcShortcuts button{gap:3px}
 }
 @media(max-width:340px){
  .pcFilters{grid-template-columns:minmax(0,1.43fr) minmax(0,1fr)}
  .pcWideName select{font-size:.8rem;padding-left:6px}
- .pcShortcuts button{flex-direction:column;gap:2px;padding:4px 0}
  .pcEdit .seg.wide button{font-size:.85rem}
  .pcPreview>div{grid-template-columns:.79fr 1fr 1fr;font-size:.81rem}
  .pcLedger .pcStats{grid-template-columns:minmax(0,1fr);gap:5px;padding:11px}
@@ -150,4 +141,32 @@
 .pcHolding>b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pcFloat strong{font-variant-numeric:tabular-nums}
 .pcTabs button{white-space:nowrap}
-.pcTabs button:nth-child(3){flex:1.35;min-width:4.7em}
+.recordPage{--pc-edge:clamp(16px,3.25vw,30px);padding:var(--pc-edge);min-width:0}
+.recordPage .pcScroll{padding:0;overflow:visible}
+.recordPage small{display:block}
+.recordBar,.recordSelection{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.recordBar{margin-bottom:14px}
+.recordBar .pcTabs{width:min(56%,245px);margin:0;flex:0 1 auto}
+.recordBar .textButton,.recordSelection button{flex:none;min-height:40px;font-size:.93rem}
+.recordSelection small{overflow-wrap:anywhere}
+.recordReveal{margin:14px auto}
+.recordPage .pcFilters{margin-bottom:12px}
+.recordPage .pcRows time{font-variant-numeric:tabular-nums;letter-spacing:.01em;margin-bottom:4px}
+.recordPage .pcRows>div:first-child time{margin-top:12px}
+.recordPage .pcRow summary{padding-block:14px}
+.recordPage .pcRow summary>span b{font-weight:590}
+.recordPage .pcRow summary>span small{line-height:1.45}
+.recordPage .pcRowInfo small{line-height:1.5}
+.recordPage .pcCalendar{max-width:510px;margin-inline:auto}
+.recordPage .pcMonth{max-width:550px;margin:20px auto 15px}
+.recordPage .pcFoot{line-height:1.55}
+@media(min-width:720px){
+ .recordPage .pcRow summary{gap:15px}
+ .recordPage .pcRow summary>span:not(.logo){display:grid;grid-template-columns:1fr 1.6fr;align-items:center;gap:10px}
+ .recordPage .pcRow summary>span:nth-child(3){display:flex;flex-direction:row-reverse;justify-content:space-between;width:18rem;max-width:100%}
+ .recordPage .pcRow summary small{margin:0}
+ .recordPage .pcFilters{grid-template-columns:1.35fr 1fr 1fr 1fr}
+}
+.recordActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.recordActions button{padding-inline:5px}
+.modal .recordSwitch button{flex:1}

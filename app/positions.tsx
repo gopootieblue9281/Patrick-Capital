@@ -4,8 +4,7 @@ import {Search,ArrowDownUp,ArrowDown,ArrowUp,SlidersHorizontal,Download,ChevronR
 import {SecurityHighs} from "./peak-view"
 import {SecurityReturns} from "./earnings"
 import {mergeEntries} from "./returns"
-import {describe} from "./journal"
-import {type IncomeSource,type Book,securityHistory,type Data,type Pos,type Group,kinds,position,market,groups,usd,pct,fmt,ratio,sum,symbols,levels,csv,fromCsv,schema,markEdit,adjustPlan,accountAllocations,brokerLabel,brokerBrands,storedAccount} from "./model"
+import {type IncomeSource,type Book,type Data,type Pos,type Group,kinds,position,market,groups,usd,pct,fmt,ratio,sum,symbols,levels,csv,fromCsv,schema,markEdit,adjustPlan,accountAllocations,brokerLabel,brokerBrands,storedAccount} from "./model"
 import {Logo,Select,Modal,BrokerIcon,AccountField} from "./ui"
 import type {FeedState} from "./feed-types"
 export function download(name:string,txt:string){
@@ -50,18 +49,18 @@ export function Holdings({items,hidden,detail,io,add,footer,wealthTotal,accountO
  {footer}
  </section>
 }
-export function Detail({manageTrades,trade,book,data,income,account,g,close,edit,hidden,feed,scopeTotal,wealthTotal}:{scopeTotal?:number,wealthTotal?:number|null,manageTrades?:()=>void;trade:()=>void,book?:Book,data:Data,income?:IncomeSource,account?:string,g:Group,close:()=>void,edit:(p:Pos)=>void,hidden:boolean,feed:FeedState|null}){
- const [tab,selectTab]=useState(0),[filter,setFilter]=useState(0)
- const records=securityHistory(book??[],data.plans,g.ticker,account)
- const shown=records.filter(t=>!filter||t.sell===filter-1)
- const cashRows=(data.journal??[]).filter(t=>(t.kind==="现金"||t.funding==="cash")&&(!account||brokerLabel(t.account)===brokerLabel(account)||t.other&&brokerLabel(t.other)===brokerLabel(account))).reverse()
+export function Detail({manageTrades,trade,book,data,income,account,g,close,edit,hidden,feed,scopeTotal,wealthTotal}:{scopeTotal?:number,wealthTotal?:number|null,manageTrades:()=>void;trade:()=>void,book?:Book,data:Data,income?:IncomeSource,account?:string,g:Group,close:()=>void,edit:(p:Pos)=>void,hidden:boolean,feed:FeedState|null}){
+ const [tab,selectTab]=useState(0)
  const stock=g.kind==="个股"||g.kind==="指数基金"
  const matched=stock&&feed?.date&&g.rows.every(p=>feed.prices?.[p.ticker]===p.price&&(!p.referenceDate||p.referenceDate===feed.date))
  const date=matched?feed?.date:g.rows.every(p=>p.referenceDate===g.referenceDate)?g.referenceDate:undefined
  return <Modal title="持仓详情" close={close}><div className="stack">
  <div className="flex security"><Logo ticker={g.ticker}/><span><b>{g.ticker}</b><small>{g.name} · {g.kind}</small></span></div>
- <div className="seg recordSwitch">{(g.kind==="现金"?["持仓概览","交易明细"]:["持仓概览","交易明细","收益"]).map((name,i)=><button key={name} aria-pressed={tab===i} onClick={()=>selectTab(i)}>{name}{i===1&&records.length?" · "+records.length:""}</button>)}</div>
- {tab!==2&&<button className="secondary" onClick={trade}><Plus size={16}/>记录{g.kind==="现金"?"现金变动":" "+g.ticker+" 交易"}</button>}
+ <div className="seg recordSwitch">{["持仓概览","收益"].map((name,i)=><button key={name} aria-pressed={tab===i} onClick={()=>selectTab(i)}>{name}</button>)}</div>
+ <div className="recordActions">
+  <button className="secondary" onClick={manageTrades}>交易记录<ChevronRight size={15}/></button>
+  <button className="secondary" onClick={trade}><Plus size={16}/>记一笔</button>
+ </div>
  {tab===0?<>
  <div className="summary"><div><small>合并市值</small><b>{hidden?"••••":usd(g.value)}</b></div><div><small>持仓盈亏</small><b className={g.pnl<0?"down":"up"}>{hidden?"••••":usd(g.pnl,true)}</b></div></div>
  {!!scopeTotal&&<div className="flex between"><span>{account?"占本账户持仓":"占投资持仓"}</span><b>{pct(ratio(g.value,scopeTotal))}</b></div>}
@@ -70,31 +69,10 @@ export function Detail({manageTrades,trade,book,data,income,account,g,close,edit
  <div className="flex between"><span>合并均价</span><b>{hidden?"••••":"$"+fmt(g.cost,4,2)}</b></div>
  <div className="flex between"><span>{matched?"收盘价":stock?"参考价":"最新价"}</span><b>{usd(g.price)}</b></div>
  {date&&<small>{matched?"Massive · ":""}美东 {date} 收盘价</small>}
- {manageTrades&&g.kind!=="现金"&&<SecurityHighs g={g} feed={feed}/>}
+ {g.kind!=="现金"&&<SecurityHighs g={g} feed={feed}/>}
  {[...g.rows].sort((a,b)=>market(b)-market(a)).map(p=><div key={p.id} className="rowDetail"><BrokerIcon account={p.account}/><div><b>{brokerLabel(p.account)}</b><small>{hidden?"••••":fmt(p.units,8,0)+" × "+usd(p.price)+" · 均价 $"+fmt(p.cost,4,2)}</small></div><strong>{hidden?"••••":usd(market(p))}</strong><button className="icon" aria-label={"编辑 "+brokerLabel(p.account)} onClick={()=>edit(p)}><Pencil size={18}/></button></div>)}
- <small>同一资产按数量加权合并成本与价格。回本成本可能已含减仓回款，股息单独列示。</small>
- </>:tab===2?<SecurityReturns {...{data,book,account,income,hidden}} items={g.rows}/>:<div className="securityBook">
- {g.kind==="现金"&&cashRows.map(t=><div key={t.id} className="executionRow">
-  <div className="flex between"><b>{t.kind==="现金"?describe(t):(t.action==="buy"?"买入 ":"卖出 ")+t.ticker}</b>
-  <b>{hidden?"••••":usd(t.paid)}</b></div>
-  <small>{t.posted} · {brokerLabel(t.account)}{t.other&&" → "+brokerLabel(t.other)}</small>
- </div>)}
- {!!records.length&&<div className="flex between"><small>{account?brokerLabel(account):"全部账户"} · {shown.length} 笔</small><div className="seg">{["全部","买入","卖出"].map((name,i)=><button key={name} aria-pressed={filter===i} onClick={()=>setFilter(i)}>{name}</button>)}</div></div>}
- {manageTrades&&g.kind!=="现金"&&<button className="textButton flex" type="button" onClick={manageTrades}><Pencil size={15}/>在交易中心查看与修改</button>}
- {!book&&stock&&<small>未载入历史交易总表，仅展示站内记录。</small>}
- {shown.map((t,i)=><div key={i} className="executionRow">
- <div className="flex between"><b className={t.sell?"down":"up"}>{t.sell?"卖出":"买入"}{t.transfer?" · 资金迁移":t.slot===-2?" · 定投":t.slot===-1?" · 档外加仓":t.slot===0?" · 待归档":t.slot?" · 第 "+t.slot+" 档":""}</b><b>{hidden?"••••":usd(t.paid)}</b></div>
- <small>{t.date} · {brokerLabel(t.broker)}{fundingNote(data,g.ticker,t)}</small>
- {!hidden&&<small>{fmt(t.units,10,0)}{g.ticker==="BTC"?" BTC":" 股"} × ${fmt(t.price,6,2)}</small>}
- </div>)}
- {!shown.length&&(g.kind!=="现金"||!cashRows.length)&&<p>{records.length?"暂无"+(filter===1?"买入":"卖出")+"记录":stock?"当前范围内暂无逐笔成交记录。":"目前仅有持仓汇总，尚未导入逐笔成交。"}</p>}
- {!!records.length&&<small>按{g.ticker==="BTC"?"北京":"美东"}日期展示已记录的成交，金额为美元，不含手续费。迁移记录单列标注，明细不改变持仓。</small>}
- </div>}
+ </>:<SecurityReturns {...{data,book,account,income,hidden}} items={g.rows}/>}
  </div></Modal>
-}
-function fundingNote(data:Data,ticker:string,t:ReturnType<typeof securityHistory>[number]){
- const event=data.journal?.find(r=>r.ticker===ticker&&r.date===t.date&&brokerLabel(r.account)===brokerLabel(t.broker)&&r.units===t.units&&r.price===t.price&&r.action===(t.sell?"sell":"buy"))
- return event?" · "+describe(event):""
 }
 export function PositionEditor({existing,list,initial,submit,close,busy,demo,prices}:{prices?:Record<string,number>,existing?:Pos,list:Pos[],initial:string,submit:(p:Pos,remove:boolean)=>void,close:()=>void,busy:boolean,demo:boolean}){
  const [kind,set]=useState<string>(existing?.kind||"个股")

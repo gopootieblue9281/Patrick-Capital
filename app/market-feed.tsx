@@ -18,16 +18,16 @@ function unresolved(state:FeedState|null,data:Data){
 function stamp(t:number){
  return new Date(t+28800000).toISOString().slice(0,16).replace("T"," ")
 }
-export function FeedLine({state,data,busy,pending,run,open}:Props&{open:()=>void}){
+export function FeedLine({state,data,busy,pending,run,open,btc}:Props&{open:()=>void;btc?:import("react").ReactNode}){
  const stale=unresolved(state,data)
  const reference=data.positions.find(p=>p.referenceDate)?.referenceDate
  const connected=state?.connected,warn=!!state?.warning||stale.length>0
- return <div className="feedLine flex between">
+ return <div className="feedLine flex between"><div className="feedStamps">
  <button className="flex feedEntry" onClick={open} aria-label="打开行情数据源">
  {warn?<TriangleAlert size={15} className="down"/>:<Activity size={16} className="up"/>}
  <span aria-live="polite">{pending?"正在更新行情…":connected?
- <>Massive · 美股收盘 {state.date}{warn?<b className="down"> · {state.warning?"查看提示":"部分待更新"}</b>:null}</>:
- state?.managed?"Massive · "+(state.warning?"查看提示":"待同步"):reference?"参考收盘价 "+reference+" · "+(state?.warning?"查看提示":"设置行情"):state?.warning?"行情数据源 · 查看提示":state?"接入 Massive 美股收盘价":"行情数据源"}</span></button>
+ <>美股收盘 {state.date}{warn?<b className="down"> · {state.warning?"查看提示":"部分待更新"}</b>:null}</>:
+ state?.managed?"Massive · "+(state.warning?"查看提示":"待同步"):reference?"参考收盘价 "+reference+" · "+(state?.warning?"查看提示":"设置行情"):state?.warning?"行情数据源 · 查看提示":state?"接入 Massive 美股收盘价":"行情数据源"}</span></button>{btc}</div>
  {connected&&<button className="icon" aria-label="刷新行情" title="刷新行情" disabled={busy} onClick={()=>run("refresh")}><RefreshCw size={15} className={pending?"feedSpin":""}/></button>}
  </div>
 }

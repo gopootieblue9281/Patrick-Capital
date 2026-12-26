@@ -58,10 +58,10 @@ function ArchiveView({data,book,income,archive,account,hidden,close}:Props&{clos
  </Modal>
 }
 
-export function ClosedStocks(props:Props){
+export function ClosedStocks(props:Props&{extra?:import("react").ReactNode}){
  const [open,show]=useState(false)
  return <>
-  <div className="exitEntry"><button type="button" aria-haspopup="dialog" onClick={()=>show(true)}><Archive size={16} aria-hidden="true"/>已清仓个股</button></div>
+  <div className="exitEntry">{props.extra}<button type="button" aria-haspopup="dialog" onClick={()=>show(true)}><Archive size={16} aria-hidden="true"/>已清仓个股</button></div>
   {open&&<ArchiveView {...props} close={()=>show(false)}/>}
  </>
 }

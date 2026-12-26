@@ -4,14 +4,14 @@ import {WealthCard} from "./wealth-panel"
 import {ledger} from "./ledger"
 import {okxQuote} from "./okx"
 import {useState,useEffect,useRef,useMemo,useCallback,useEffectEvent} from "react"
-import {Moon,Sun,Settings,History as HistoryIcon,ChevronRight,KeyRound,LockKeyhole,Wallet,Plus,LayoutDashboard,ChartPie,Layers,SlidersHorizontal,Download,ChevronDown,CalendarDays,RotateCcw,Check,ShieldCheck,FlaskConical,RefreshCw,Activity} from "lucide-react"
-import {type AccountOrigin,type IncomeSource,type Book,type ClosedArchive,type AnnualSeed,type Data,type Pos,type ImportBatch,withHistoryItems,example,blank,editPositions,marked,withBenchmark,market,sum,groups,usd,today,schema,brokerLabel,accountAllocations} from "./model"
-import {AccountSelect,Modal,PassForm,Brand,BrokerIcon} from "./ui"
+import {Moon,Sun,Settings,History as HistoryIcon,ChevronRight,LockKeyhole,Wallet,Plus,LayoutDashboard,ChartPie,Layers,ClipboardList,Download,CalendarDays,RotateCcw,Check,ShieldCheck,FlaskConical,RefreshCw,Activity} from "lucide-react"
+import {type AccountOrigin,type IncomeSource,type Book,type ClosedArchive,type AnnualSeed,type Data,type Pos,type ImportBatch,withHistoryItems,example,blank,editPositions,marked,withBenchmark,market,sum,groups,shareClass,today,schema,brokerLabel,accountAllocations} from "./model"
+import {AccountSelect,Modal,Brand,BrokerIcon} from "./ui"
 import {initialFunds,type FundState} from "./funds"
 import {History} from "./history"
 import {TradeEntry} from "./trade-entry"
 import {ChecksPanel} from "./checks-panel"
-import {LedgerLinks,LedgerPanel} from "./ledger-panel"
+import {FloatingLink,LedgerPanel} from "./ledger-panel"
 import {combinedBook} from "./journal"
 import {Balance,Allocation,AssetHistory} from "./charts"
 import {Holdings,PositionEditor,Detail,Transfer} from "./positions"
@@ -27,9 +27,9 @@ import {useReportingDate} from "./annual-review"
 import {directDaily,Problem,latestAllowed} from "./massive"
 import {FeedDialog,FeedLine} from "./market-feed"
 import type {FeedState,FeedAction} from "./feed-types"
-const nav=[["总览",LayoutDashboard],["组合分析",ChartPie],["加仓策略",Layers],["调仓模拟",SlidersHorizontal]] as const
+const nav=[["总览",LayoutDashboard],["组合分析",ChartPie],["加仓策略",Layers],["交易记录",ClipboardList]] as const
 const all="全部账户"
-type Dialog=""|"checks"|"ledger"|"trade"|"updates"|"position"|"settings"|"detail"|"info"|"io"|"setup"|"change"|"history"|"account"|"market"|"import"|"btc"
+type Dialog=""|"checks"|"trade"|"updates"|"position"|"settings"|"detail"|"info"|"io"|"setup"|"change"|"history"|"account"|"market"|"import"|"btc"
 type Mode="boot"|"demo"|"open"|"locked"|"error"
 type Result={serverTime?:number;releases?:Release[],origins?:AccountOrigin[],disclosures?:FundState,income?:IncomeSource,book?:Book,closedArchive?:ClosedArchive,annualSeed?:AnnualSeed,archive?:Data["fullHistory"],btc?:BtcDraft,quote?:{price:number;ts:number},draft?:ImportBatch,hasDraft?:boolean,market?:FeedState,tabKey?:string,mode:Mode,version:number,portfolio:Data,remember:boolean,owner:boolean,setupStatus?:"ready"|"signin"|"configuration"|"different",signInPath?:string,error?:string}
 async function request(body?:Record<string,unknown>,recover=false,signal?:AbortSignal):Promise<Result>{
@@ -75,17 +75,19 @@ export default function Terminal(){
  const btcLastRequest=useRef(0)
  const [queued,setQueued]=useState<Result["quote"]>()
  const [attempt,setAttempt]=useState(0)
- const [section,pickSection]=useState(0)
- const [ledgerTab,setLedger]=useState(0)
+ const [section,pickSection]=useState(1)
  const [ledgerTicker,setLedgerTicker]=useState<string>()
- function openLedger(i:number,ticker?:string){setLedgerTicker(ticker);setLedger(i);show("ledger")}
+ function openLedger(ticker?:string){close();changeTab(3);setLedgerTicker(ticker)}
  const [historyDate,chooseDay]=useState("")
  function manage(date?:string){chooseDay(date||"");show("history")}
  const [origins,setOrigins]=useState<AccountOrigin[]>([])
  const [income,setIncome]=useState<IncomeSource>()
  const [importedBook,setBook]=useState<Book>()
  const book=useMemo(()=>combinedBook(importedBook,data.journal),[importedBook,data.journal])
- function trade(ticker?:string){focus(ticker);show("trade")}
+ const [entry,setEntry]=useState({broker:"",kind:""})
+ function trade(ticker?:string,broker=account===all?"":account,kind=""){
+  focus(ticker||undefined);setEntry({broker,kind});show("trade")
+ }
  const [closedArchive,setClosedArchive]=useState<ClosedArchive>()
  const [annualSeed,setAnnualSeed]=useState<AnnualSeed>()
  const [archive,setArchive]=useState<Data["fullHistory"]>()
@@ -95,7 +97,7 @@ export default function Terminal(){
  const busy=saving||!!pending||btcBusy
  const demo=mode==="demo"
  function close(){show("");setErr("")}
- function changeTab(i:number){go(i);window.scrollTo({top:0,behavior:"instant"})}
+ function changeTab(i:number){if(i===3)setLedgerTicker(undefined);go(i);window.scrollTo({top:0,behavior:"instant"})}
  const [anchor,setAnchor]=useState<{server:number;local:number}>()
  const eligibleForReview=useReportingDate(anchor)
  function load(res:Result){
@@ -104,10 +106,10 @@ export default function Terminal(){
  setDisclosures(res.mode==="open"&&res.disclosures||initialFunds);setChecking(false);checkingRef.current=false;setFundError(false)
  generation.current++;setQueued(undefined);btcLastRequest.current=0;setBTC("");setBtcBusy(false);setIncome(res.mode==="open"?res.income:undefined);setBook(res.mode==="open"?res.book:undefined);setClosedArchive(res.mode==="open"?res.closedArchive:undefined);setAnnualSeed(res.mode==="open"?res.annualSeed:undefined);setArchive(res.archive);setHasDraft(!!res.hasDraft);setFeed(null);setPending(null);setRemember(res.remember||false);setOwner(!!res.owner);setSetupStatus(res.setupStatus);setSignInPath(res.signInPath||"");replace(res.mode==="demo"?example():res.portfolio||blank());version.current=res.version||0
  setMode(res.mode);close();pick(all);go(0);focus(undefined);edit(undefined);lastTouch.current=Date.now();setLockFailed(false);notify("")
- pickSection(0)
+ pickSection(1)
  const query=new URLSearchParams(location.search)
  if(res.mode==="open"&&query.get("ledger")==="1"){
- openLedger(0);window.history.replaceState(null,"","/")
+ openLedger();window.history.replaceState(null,"","/")
  }else if(res.mode==="open"&&(query.get("risk")==="1"||query.get("health")==="1")){
  if(query.get("health")==="1")show("checks");else {go(1);pickSection(2)}
  window.history.replaceState(null,"","/")
@@ -335,11 +337,11 @@ export default function Terminal(){
  const weights={state:disclosures,busy:checking,error:fundError,refresh:()=>void checkFunds(true)}
  const shared={data,items,demo,hidden,save,busy,weights}
  const full=useMemo(()=>withHistoryItems(data.fullHistory,archive),[data.fullHistory,archive])
- const entries45=useMemo(()=>ledger({data,book:importedBook,archive:closedArchive,seed:annualSeed,income}).rows,[data,importedBook,closedArchive,annualSeed,income])
+ const records=useMemo(()=>ledger({data,book:importedBook,archive:closedArchive,seed:annualSeed,income}),[data,importedBook,closedArchive,annualSeed,income])
  const review=useMemo(()=>mode==="open"&&eligibleForReview&&anchor?
    yearReview({data,book,archive:closedArchive,seed:annualSeed,income},feed?.reinvestment,anchor.server+Date.now()-anchor.local):undefined,
    [mode,eligibleForReview,anchor,data,book,closedArchive,annualSeed,income,feed?.reinvestment])
- const wealth=useMemo(()=>demo?undefined:wealthEstimate(invest,entries45,full?.at(-1)),[invest,demo,entries45,full])
+ const wealth=useMemo(()=>demo?undefined:wealthEstimate(invest,records.rows,full?.at(-1)),[invest,demo,records.rows,full])
  const jump=()=>document.getElementById("full-history")?.scrollIntoView({behavior:"smooth",block:"start"})
  useEffect(()=>{
  if(mode==="open"&&new URLSearchParams(location.search).get("history")==="1"){
@@ -359,41 +361,46 @@ export default function Terminal(){
  function analyze(n:number,jump=false){
   close();pickSection(n);changeTab(1)
   if(jump&&n===1)openFunds()
-  if(jump&&n===0)requestAnimationFrame(()=>document.getElementById("daily")?.scrollIntoView({block:"start"}))
  }
  if(mode==="boot"||mode==="error"||mode==="locked")return <main className="gate"><div className="gatebox"><Brand/>
  {mode==="boot"?<div className="loading" aria-label="正在加载"/>:mode==="error"?<div className="stack"><p>{error}</p><button className="primary" onClick={init}><RefreshCw size={17}/>重新连接</button></div>:
  <div className="stack"><h2>私人组合</h2><p>{setupStatus==="different"?"当前账号与站点所有者不匹配。":"请使用站点所有者的 ChatGPT 账号登录。"}</p><a className="primary setupLink" target="_top" href={setupStatus==="different"?"/signout-with-chatgpt?return_to=%2F":signInPath||"/signin-with-chatgpt?return_to=%2F"}>{setupStatus==="different"?"切换账号":"使用 ChatGPT 登录"}</a></div>}
  </div></main>
+ const heading=(symbol?:string,broker?:string,kind?:string)=>(
+ <div className={"titlebar"+(tab===3?" recordHead":"")}><div className="flex heading"><h1>{tab===0?"资产总览":nav[tab][0]}</h1>{demo?<button className="demo" onClick={()=>show("account")}><FlaskConical size={14}/>演示数据</button>:null}</div>
+ <div className="flex tools">
+ {tab<2&&<AccountSelect value={account} label="切换账户" onChange={pick} accounts={accounts} extra="accounts"/>}
+ {(tab===0||tab===3)&&<button className="primary add" onClick={()=>trade(symbol,broker,kind)}><Plus size={19}/>记一笔</button>}
+ </div></div>
+ )
+ const stamp=btc?.quoteTime?new Date(btc.quoteTime+28800000).toISOString().replace("T"," "):""
  return <>
  <header><div className="shell topbar"><button className="home" aria-label="Patrick Capital 首页" onClick={()=>changeTab(0)}><Brand/></button>
- <nav>{nav.map(([text,Icon],i)=><button key={text} aria-current={i===tab?"page":undefined} onClick={()=>changeTab(i)}><Icon size={20}/>{text}</button>)}</nav>
+ <nav>{[0,3,1,2].map(i=>{const [text,Icon]=nav[i];return <button key={text} aria-current={i===tab?"page":undefined} onClick={()=>changeTab(i)}><Icon size={20}/>{text}</button>})}</nav>
  <div className="flex utilities"><button className="icon" aria-label={dark?"切换为浅色":"切换为深色"} onClick={flip}>{dark?<Sun/>:<Moon/>}</button>
  <button className="icon" aria-label="偏好设置" title="偏好设置" onClick={()=>show("settings")}><Settings/></button>
- <i/><button className="avatar" aria-label="个人空间" onClick={()=>show("account")}>PT</button></div>
+ <i/><span className="avatar" aria-hidden>PT</span></div>
  </div></header>
  <main className="shell dashboard">
- <div className="titlebar"><div className="flex heading"><h1>{tab===0?"资产总览":nav[tab][0]}</h1>{demo?<button className="demo" onClick={()=>show("account")}><FlaskConical size={14}/>演示数据</button>:<button className="demo private" onClick={lock}><LockKeyhole size={14}/>退出本站</button>}</div>
- <div className="flex tools">
- {tab!==2&&<AccountSelect value={account} label="切换账户" onChange={pick} accounts={accounts} extra="accounts"/>}
- {tab===0&&<button className="primary add" onClick={()=>trade()}><Plus size={19}/>记录交易</button>}
- </div></div>
- {!demo&&<FeedLine {...marketProps} open={showFeed}/>}
+ {tab!==3&&heading()}
+ {!demo&&tab!==3&&<FeedLine {...marketProps} open={showFeed} btc={btc&&tab===0?
+ <button className="btcStamp" disabled={saving||btcBusy} onClick={refreshBTC} aria-label="刷新 OKX 比特币行情"
+ title={stamp?"OKX · "+stamp.slice(0,19)+" 北京时间 · 1 USDT ≈ 1 USD":"OKX · 1 USDT ≈ 1 USD"}>
+ BTC {btcBusy?(queued?"待保存":attempt?"重试中":"刷新中"):btcStatus?<span className="down">{btcStatus} · 沿用原价</span>:btc.quoteTime?
+ stamp.slice(stamp.startsWith(today())?11:5,16):"参考价"}</button>:null}/>}
  {!demo&&tab===0&&hasDraft&&!data.brokerImport&&!data.positions.length&&<button className="flex importPrompt" onClick={()=>show("import")}><Download size={17}/>预览券商持仓</button>}
- {!demo&&btc&&tab===0&&<button className="textButton flex" style={{marginBottom:16,fontSize:".875rem",textAlign:"left",lineHeight:1.6}} disabled={saving||btcBusy} onClick={refreshBTC} aria-label="刷新 OKX 比特币行情"><RefreshCw size={15} className={btcBusy?"feedSpin":""}/><span aria-live="polite">BTC · OKX · {btcBusy?(queued?"等待保存…":attempt===1?"浏览器直连中…":attempt?"服务器重试中…":"查询中…"):btcStatus?<span style={{color:dark?"#ffc571":"#995000"}}>{btcStatus} · 显示原价</span>:btc.quoteTime?"前台每 60 秒更新 · 点击刷新":"参考价 · 点击刷新"}<br/><span style={{fontSize:".78rem",opacity:.8}}>{btc.quoteTime?"报价时间 "+new Date(btc.quoteTime+28800000).toISOString().slice(0,19).replace("T"," ")+" 北京时间":"暂无同步记录"} · 1 USDT ≈ 1 USD</span></span></button>}
  <div className="content" key={tab}>{tab===0?<div className="sectionStack">
  {!demo&&invest.snapshots.some(s=>s.needsValue)&&<button className="notice flowAlert" onClick={()=>manage(data.snapshots.find(s=>s.needsValue)?.date)}>交易已更正，点此核实缺少当日价格的历史市值。</button>}
  {!demo&&invest.snapshots.some(s=>s.flow!==undefined&&!s.needsFlow&&s.flow>s.total+.005)&&<button className="notice flowAlert" onClick={()=>show("checks")}>净买入金额超过当期持仓市值，查看数据检查。</button>}
- <div className="panels"><Balance receipts={entries45} daily={()=>analyze(0,true)} compare={()=>analyze(0)} history={()=>manage()} {...shared} data={invest} hide={hide} account={account===all?undefined:account} origins={origins} info={()=>show("info")}/><Allocation items={items} hidden={hidden}/></div>
- {account===all&&wealth&&<WealthCard w={wealth} hidden={hidden}/>}
- {!demo&&<AnnualIncome data={data} book={book} income={income} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} hidden={hidden}/>}
- {!demo&&<LedgerLinks open={openLedger}/>}
+ <div className="panels"><Balance receipts={records.rows} history={()=>manage()} {...shared} data={invest} hide={hide} account={account===all?undefined:account} origins={origins} info={()=>show("info")}/><Allocation items={items} hidden={hidden}/></div>
+ {account===all&&wealth&&<WealthCard w={wealth} hidden={hidden} show={jump}/>}
  <Holdings wealthTotal={wealth?.total} accountOnly={account!==all} items={items} hidden={hidden} add={()=>openEditor()} io={()=>show("io")} detail={g=>{focus(g.ticker);show("detail")}}
- footer={!demo&&<ClosedStocks data={data} book={book} archive={closedArchive} income={income} account={account===all?undefined:account} hidden={hidden}/>}/>
+ footer={!demo&&<ClosedStocks extra={<FloatingLink data={data} result={records} account={account===all?undefined:account} hidden={hidden}/>} data={data} book={book} archive={closedArchive} income={income} account={account===all?undefined:account} hidden={hidden}/>}/>
+ {!demo&&<AnnualIncome data={data} book={book} income={income} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} hidden={hidden}/>}
  {!demo&&account===all&&!!full?.length&&<AssetHistory records={full} hidden={hidden} busy={busy} save={async rows=>save({...data,fullHistory:rows.map(r=>
-  r.date===today()&&!full.includes(r)?{...r,capture:captureToday(invest,entries45)}:r)})}/>}
- </div>:tab===1?<Analyze review={review} receipts={entries45} key={account} {...shared} section={section} pickSection={(i,jump)=>{pickSection(i);window.scrollTo({top:0,behavior:"instant"});if(jump&&i===1)openFunds()}} checks={checks} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} book={book} income={income} manage={manage}/>:tab===2?<Strategy {...shared} book={book} connected={!!feed?.connected}/>:<Simulation key={account} {...shared} wealth={wealth} accountOnly={account!==all}/>}</div>
- <div className="foot"><span>{demo?"演示数据 · 非实时行情　"+data.asOf:items.some(p=>p.referenceDate)?"持仓范围以已录入的账户为准":feed?.connected?"Massive · 美股日终行情":"手动维护 · 非实时行情　"+data.asOf}</span><span>Patrick Capital</span></div>
+  r.date===today()&&!full.includes(r)?{...r,capture:captureToday(invest,records.rows)}:r)})}/>}
+ </div>:tab===1?<Analyze simulation={<Simulation key={account} {...shared} wealth={wealth} accountOnly={account!==all}/>} review={review} receipts={records.rows} key={account} {...shared} section={section} pickSection={(i,jump)=>{pickSection(i);window.scrollTo({top:0,behavior:"instant"});if(jump&&i===1)openFunds()}} checks={checks} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} book={book} income={income} manage={manage}/>:tab===2?<Strategy {...shared} book={book} connected={!!feed?.connected}/>:<LedgerPanel heading={heading} key={ledgerTicker||"all"} data={data} book={importedBook} income={income} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} result={records} initialTicker={ledgerTicker} hidden={hidden} busy={busy} save={save} prices={feed?.prices}/>}</div>
+ {demo&&<div className="foot">演示数据 · 非实时行情　{data.asOf}</div>}
  </main>
  {panel==="btc"&&!demo&&<Bitcoin data={data} read={readBTC} save={async d=>{const ok=await save(d);if(ok){btcLastRequest.current=0;pick(all);go(0)}return ok}} busy={busy} close={close}/>}
  {panel==="import"&&!demo&&<BrokerImport data={data} feed={feed} read={readImport} hidden={hidden} close={close} busy={busy} save={async d=>{
@@ -402,21 +409,19 @@ export default function Terminal(){
  }}/>}
  {panel==="market"&&!demo&&<FeedDialog {...marketProps} close={close}/>}
  {panel==="checks"&&!demo&&<ChecksPanel wealth={wealth} data={data} book={importedBook} income={income} archive={closedArchive} seed={annualSeed} weights={weights} checks={checks} hidden={hidden} busy={busy} close={close} back={()=>show(backTo.current)} manage={manage} section={n=>{pick(all);analyze(n,n===1)}}/>}
- {panel==="ledger"&&!demo&&<LedgerPanel data={data} book={importedBook} income={income} archive={closedArchive} seed={annualSeed} account={account===all?undefined:account} initial={ledgerTab} initialTicker={ledgerTicker} hidden={hidden} busy={busy} save={save} prices={feed?.prices} close={close} manage={manage}/>}
- {panel==="trade"&&<TradeEntry data={data} initial={account===all?"":account} symbol={selectedTicker} prices={feed?.prices} book={book} busy={busy} hidden={hidden} save={async next=>{
+ {panel==="trade"&&<TradeEntry data={data} income={income} recorded={records.rows} demo={demo} initial={entry.broker} action={entry.kind} symbol={selectedTicker} prices={feed?.prices} book={book} busy={busy} hidden={hidden} save={async next=>{
   if(!await save(next))return false
   const last=next.journal?.at(-1)
-  if(last&&account!==all&&next.positions.some(p=>p.kind!=="现金"&&brokerLabel(p.account)===brokerLabel(last.account)))pick(last.account)
+  if(tab!==3&&last&&next.journal!==data.journal&&account!==all&&next.positions.some(p=>p.kind!=="现金"&&brokerLabel(p.account)===brokerLabel(last.account)))pick(last.account)
   return true
  }} close={close} manual={()=>openEditor()}/>}
  {panel==="position"&&<PositionEditor prices={feed?.prices} existing={editing} list={data.positions} initial={account===all?"":account} submit={update} close={close} demo={demo} busy={busy}/>}
- {panel==="detail"&&row&&<Detail scopeTotal={sum(items,market)} wealthTotal={wealth?.total} manageTrades={demo?undefined:()=>openLedger(0,row.ticker==="BRK-B"?"BRK.B":row.ticker)} trade={()=>trade(row.ticker)} book={book} data={data} income={income} account={account===all?undefined:account} g={row} feed={feed} hidden={hidden} close={close} edit={openEditor}/>}
+ {panel==="detail"&&row&&<Detail scopeTotal={sum(items,market)} wealthTotal={wealth?.total} manageTrades={()=>openLedger(shareClass(row.ticker))} trade={()=>trade(row.ticker)} book={book} data={data} income={income} account={account===all?undefined:account} g={row} feed={feed} hidden={hidden} close={close} edit={openEditor}/>}
  {panel==="io"&&<Transfer income={income} data={full?{...data,fullHistory:full}:data} demo={demo} save={async d=>{if(await save(d)){pick(all);close()}}} busy={busy} close={close}/>}
  {panel==="info"&&<Modal title="走势说明" close={close}><div className="stack">
  <p>{demo?"当前所有金额、价格、走势、权重和指数均为虚构示例。图中各期曲线按所选组合的期末市值缩放，用于体验交互，不代表真实收益。":(account===all?"按北京时间记录股票、ETF 和 BTC 的持仓市值。现金和 QDII 只在全资产中统计。":"曲线只统计 "+brokerLabel(account)+" 已录入的持仓，末点按当前持仓和最近可用价格估值。旧快照没有账户明细的日期会跳过。")+"同一天保留最新估值。区间变动包含买卖和价格变化，不代表投资收益率。月度全资产历史单独保存。"} </p>
  {!demo&&origin&&<p>{origin.source==="btc"?"导入参考采用 "+origin.date+" 截图中的 BTC 数量与单价，不含待定投的 USDT。":"导入参考采用 "+origin.holdingsDate+" 的券商持仓和美东 "+origin.priceDate+" 的参考收盘价，按北京时间标在 "+origin.date+"。"}该参考值只用于分账户走势，不计入业绩基准。</p>}
- <p>{demo?"演示基准按期初资产等额换算。":"要看扣除买卖金额影响后的表现，请到「业绩基准对比」查看与 VOO、QQQM 的对比。" }</p>
- {!demo&&<button className="secondary" onClick={()=>manage()}>管理快照</button>}
+ {!demo&&<button className="secondary" onClick={()=>manage()}>持仓市值记录</button>}
  </div></Modal>}
  {panel==="updates"&&<Updates entries={log} offline={offline} back={()=>show(backTo.current)} close={close}/>}
  {(panel==="account"||panel==="settings")&&<Modal title={panel==="settings"?"偏好设置":"个人空间"} close={close}><div className="stack settings">
@@ -424,7 +429,7 @@ export default function Terminal(){
  {hasDraft&&!data.brokerImport&&<button onClick={()=>show("import")}><Wallet/>导入券商持仓<span>待确认</span></button>}
  <button onClick={()=>show("btc")}><BrokerIcon account="OKX"/>OKX 持仓截图<span>BTC</span></button>
  <button onClick={showFeed}><Activity/>行情数据源<span>{feed?.connected?"Massive":"设置"}</span></button>
- <button onClick={()=>manage()}><CalendarDays/>持仓快照与买卖记录<ChevronRight/></button>
+ <button onClick={()=>manage()}><CalendarDays/>持仓市值记录<ChevronRight/></button>
  <button onClick={()=>{backTo.current=panel;show("checks")}}><ShieldCheck/>数据检查<ChevronRight/></button></>}
  <button onClick={()=>show("io")}><Download/>数据备份与恢复<ChevronRight/></button>
  <button type="button" onClick={()=>{backTo.current=panel;show("updates")}}><HistoryIcon/>更新日志<span className="logVersion">V{log.at(-1)?.version}<ChevronRight/></span></button>

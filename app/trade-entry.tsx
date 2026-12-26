@@ -1,5 +1,8 @@
 "use client"
 import {useRef,useState} from "react"
+import {EventForm} from "./earnings"
+import type {IncomeSource} from "./model"
+import type {Row} from "./ledger"
 import {Check,Plus} from "lucide-react"
 import {AccountSelect,Logo,Modal,Select} from "./ui"
 import {accountList,postActivity,tradingDay} from "./journal"
@@ -7,14 +10,18 @@ import {brokerBrands,brokerLabel,fmt,groups,knownFunds,levels,shareClass,usd,typ
 
 const same=(a:string,b:string)=>brokerLabel(a)===brokerLabel(b)
 const numeric=(value:number)=>Number.isFinite(value)&&value>0
-const tradeLabels=["买入","卖出"]
+const tradeLabels=["买入","卖出","股息","清仓盈亏"]
 const accountKey="__new_broker__"
-type Props={data:Data;book?:Book;initial:string;symbol?:string;prices?:Record<string,number>;save:(d:Data)=>Promise<boolean>;busy:boolean;hidden:boolean;close:()=>void;manual:()=>void}
-export function TradeEntry({data,book,initial,symbol,prices,save,busy,hidden,close,manual}:Props){
- const [mode,setMode]=useState(0)
- const [ticker,pick]=useState(symbol==="USD"?"":symbol||"")
+type Props={action?:string;demo:boolean;income?:IncomeSource;recorded:Row[];data:Data;book?:Book;initial:string;symbol?:string;prices?:Record<string,number>;save:(d:Data)=>Promise<boolean>;busy:boolean;hidden:boolean;close:()=>void;manual:()=>void}
+export function TradeEntry({data,income,recorded,demo,action,book,initial,symbol,prices,save,busy,hidden,close,manual}:Props){
+ const [mode,setMode]=useState(()=>Math.max(0,tradeLabels.slice(0,demo?2:4).indexOf(action||"")))
+ const ownedCode=data.positions.find(p=>symbol&&shareClass(p.ticker)===shareClass(symbol)&&p.kind!=="现金")?.ticker
+ const [ticker,pick]=useState(ownedCode||"")
  const [code,setCode]=useState(""),[category,chooseKind]=useState<Pos["kind"]>("个股")
- const [account,setAccount]=useState(()=>{const owned=data.positions.filter(p=>p.ticker===symbol);return initial||(owned.length===1?owned[0].account:"")}),[custom,customize]=useState("")
+ const [account,setAccount]=useState(()=>{
+  const owned=data.positions.filter(p=>p.ticker===ownedCode)
+  return initial?(data.positions.find(p=>same(p.account,initial))?.account||initial):(owned.length===1?owned[0].account:"")
+ }),[custom,customize]=useState("")
  const [input,amount]=useState(""),[quote,price]=useState(""),[exact,quantity]=useState(""),[slot,tier]=useState(0)
  const [error,warn]=useState(""),saving=useRef(false)
  const buy=mode===0,adding=ticker==="new"
@@ -63,12 +70,14 @@ export function TradeEntry({data,book,initial,symbol,prices,save,busy,hidden,clo
   }catch(e){warn(e instanceof Error?e.message:"请检查成交信息。")}
   finally{saving.current=false}
  }
- return <Modal title="记录交易" close={close} className="tradeEntry">
-  <form className="stack" onSubmit={e=>{e.preventDefault();void submit(new FormData(e.currentTarget))}}>
-   <div className="seg wide">{tradeLabels.map((label,i)=><button key={label} type="button" aria-pressed={mode===i} onClick={()=>{
-    if(mode===i)return
+ return <Modal title="记一笔" close={close} className="tradeEntry">
+   <div className="seg wide recordModes" role="group" aria-label="交易类型">{tradeLabels.slice(0,demo?2:4).map((label,i)=><button key={label} type="button" aria-pressed={mode===i} onClick={()=>{
+    if(mode===i||busy)return
     setMode(i);selectAsset(adding&&i===1?"":ticker,i===1)
    }}>{label}</button>)}</div>
+   {mode>1?<EventForm key={mode} kind={mode===2?"dividend":"closed"} symbol={symbolCode||(symbol!=="USD"?symbol:undefined)} account={broker}
+    data={data} income={income} recorded={recorded} save={save} busy={busy} onClose={close}/>:(
+  <form className="stack" onSubmit={e=>{e.preventDefault();void submit(new FormData(e.currentTarget))}}>
     <div className="accountField"><span>交易标的</span><Select label="交易标的" options={choices} placeholder="选择股票、ETF 或 BTC" extra="fieldSelect tradeSymbols" value={ticker} onChange={v=>selectAsset(v,!buy)}/></div>
     {adding&&<><div className="formGrid">
       <label>证券代码<input placeholder="如 AAPL" maxLength={15} required value={code} onChange={e=>{setCode(e.target.value.toUpperCase().trim());tier(0);quantity("")}}/></label>
@@ -93,12 +102,11 @@ export function TradeEntry({data,book,initial,symbol,prices,save,busy,hidden,clo
      <label>成交日（{cryptoAsset?"北京":"美东"}）<input key={tradeDay} name="date" type="date" required defaultValue={tradeDay} max={tradeDay}/></label>
      {buy&&(symbolCode==="VOO"||symbolCode==="QQQM")&&<label>加仓归档<Select label="加仓归档" value={String(slot)} onChange={v=>tier(+v)} extra="fieldSelect above" options={[{id:"0",name:"普通买入"},...levels[symbolCode].map((n,i)=>({id:String(i+1),name:"第 "+(i+1)+" 档 · "+n+"%"}))]}/></label>}
     </div>
-    <small>{cryptoAsset&&"按 1 USDT ≈ 1 USD 计。"}{buy?"买入从全资产估算现金中扣除。":"卖出款加回全资产估算现金。"}只记尚未计入持仓的成交。今天更新持仓，月度快照不变。</small>
+    <small>{cryptoAsset&&"按 1 USDT ≈ 1 USD 计。"}{buy?"买入会扣减现金估算。":"卖出会增加现金估算。"}已计入持仓的交易请勿重复填写。</small>
    </>}
    {error&&<small role="alert" className="down">{error}</small>}
    <button className="primary" type="submit" disabled={busy||!ticker}><Check size={17}/>保存记录</button>
    <button className="textButton" type="button" onClick={manual}>直接录入已有持仓</button>
-   <small className="journalNotice">仅在本站记账，不会向券商下单或转账。</small>
-  </form>
+  </form>)}
  </Modal>
 }
