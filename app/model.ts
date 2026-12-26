@@ -88,6 +88,37 @@ export function eventKey([day,ticker,account,kind]:IncomeEvent){
 export const eventList=z.array(incomeEvent).max(3000).refine(a=>new Set(a.map(eventKey)).size===a.length)
 export const incomeSource=z.object({asOf:date,rows:eventList}).refine(x=>x.rows.every(r=>r[0]<=x.asOf))
 export type IncomeSource=z.infer<typeof incomeSource>
+
+// A receipt may be confirmed before its broker is known. Reconcile only
+// provisional entries, never combine payouts from two confirmed brokers.
+export const unassignedBroker="券商未确认"
+export const isUnassigned=(account:string)=>account===unassignedBroker||account==="待核"
+const receiptId=(e:IncomeEvent)=>JSON.stringify([e[0],shareClass(e[1]),e[4]])
+export function reconcileReceipts(rows:IncomeEvent[]){
+ const seen=new Set(rows.filter(e=>e[3]==="dividend"&&!isUnassigned(e[2])).map(receiptId))
+ return rows.filter(e=>{
+  if(e[3]!=="dividend"||!isUnassigned(e[2]))return true
+  const id=receiptId(e)
+  if(seen.has(id))return false
+  seen.add(id)
+  return true
+ })
+}
+export function extendIncome(base:IncomeSource,extra:unknown,archives:IncomeEvent[]=[]):IncomeSource{
+ const batch=incomeSource.parse(extra)
+ if(batch.rows.some(e=>e[3]!=="dividend"))throw Error("Expected dividend receipts")
+ const records=new Map(base.rows.map(e=>[eventKey(e),e]))
+ for(const e of batch.rows){
+  // Named records from the dividend archives take priority over an
+  // otherwise identical unassigned payment. Keep primary entries intact.
+  const matches=isUnassigned(e[2])?archives.filter(row=>row[3]==="dividend"&&!isUnassigned(row[2])&&receiptId(row)===receiptId(e)):[]
+  for(const receipt of matches.length?matches:[e]){
+   const key=eventKey(receipt)
+   if(!records.has(key))records.set(key,receipt)
+  }
+ }
+ return incomeSource.parse({asOf:base.asOf>batch.asOf?base.asOf:batch.asOf,rows:reconcileReceipts([...records.values()])})
+}
 // A fill keeps its exchange date. 'posted' records when it first changed
 // the live portfolio and its Beijing valuation. Imported journals stay read-only.
 export const activity=z.object({

@@ -1,4 +1,4 @@
-import {accountAllocations,brokerLabel,fmt,market,securityHistory,shareClass,sum,symbols,today,usd,
+import {accountAllocations,isUnassigned,brokerLabel,fmt,market,securityHistory,shareClass,sum,symbols,today,usd,
  type Activity,type Book,type Data} from "./model"
 import {annualHistory,annualSources,type AnnualInputs} from "./annual"
 import {changeOf,combinedBook,describe,sameFill} from "./journal"
@@ -59,7 +59,7 @@ export function ledger(input:AnnualInputs){
    note:kind==="dividend"?"实收":"仅有结算金额，不计入卖出额"})
  }
  rows.sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker))
- const accounts=[...new Set([...accountAllocations(data.positions).map(x=>x.name),...rows.flatMap(r=>r.other?[r.account,r.other]:[r.account])])]
+ const accounts=[...new Set([...accountAllocations(data.positions).map(x=>x.name),...rows.flatMap(r=>r.other?[r.account,r.other]:[r.account]).filter(a=>!isUnassigned(a))])]
  const years=distinct([today(),...rows.map(r=>r.date),...data.snapshots.map(s=>s.date)].map(yearKey)).reverse()
  return {raw,rows,accounts,years,codes:distinct(rows.map(r=>r.ticker)),book,cash}
 }

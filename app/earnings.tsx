@@ -1,7 +1,7 @@
 "use client"
 import {useState} from "react"
 import {ArrowLeft,ChevronRight,Pencil,Plus,Trash2} from "lucide-react"
-import {type Book,type Data,type IncomeEvent,type IncomeSource,type Pos,eventKey,incomeEvent,today,usd,pct,ratio,brokerLabel,accountAllocations} from "./model"
+import {type Book,type Data,type IncomeEvent,type IncomeSource,type Pos,isUnassigned,eventKey,incomeEvent,today,usd,pct,ratio,brokerLabel,accountAllocations} from "./model"
 import {Logo,Modal,AccountField,BrokerIcon} from "./ui"
 import {type View,type Flow,eventNames,flowOf,flowRows,mergeEntries,monthlyCash,receiptsBySymbol,positionAttribution,scopedEntries,totalCents} from "./returns"
 
@@ -123,7 +123,7 @@ function EventForm({item,kind,account,data,income,onClose,save,busy}:{
 }){
  const [error,setError]=useState(""),[removing,remove]=useState(false)
  const merged=mergeEntries(income,data.entries)
- const accounts=[...new Set([...accountAllocations(data.positions).map(p=>p.account),...merged.rows.map(r=>r[2])])]
+ const accounts=[...new Set([...accountAllocations(data.positions).map(p=>p.account),...merged.rows.map(r=>r[2]).filter(a=>!isUnassigned(a))])]
  const symbols=[...new Set([...data.positions.map(p=>p.ticker),...merged.rows.map(r=>r[1])])].sort()
  const choice=account||item?.[2]||""
  const prior=item?eventKey(item):""

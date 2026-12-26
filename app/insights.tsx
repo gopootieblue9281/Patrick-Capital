@@ -75,7 +75,7 @@ function PerformanceView(props:Props&{series:Snapshot[];investment:Data}){
    <h2>更多明细</h2>
    <Fold title="年度已实现收益" hint="卖出与股息"><AnnualIncome {...props}/></Fold>
    <Fold title="区间收益" hint="金额与收益率"><ReturnsOverview data={scoped} {...{hidden,months,manage,choose}} account={account}/></Fold>
-   {!account&&<Fold title="同额投资对比" hint="如果只买指数"><MatchPanel {...{data:investment,book,income,hidden,months,manage}} feed={checks.feed} checking={checks.checkingMarket} showMarket={checks.showMarket}/></Fold>}
+   {!account&&<Fold title="同额投资对比" hint="指数模拟"><MatchPanel {...{data:investment,book,income,hidden,months,manage}} feed={checks.feed} checking={checks.checkingMarket} showMarket={checks.showMarket}/></Fold>}
    <Fold title="历史盈亏贡献" hint="按标的查看"><Ranking report={report} hidden={hidden}/></Fold>
    <Fold title="收益台账" hint="查阅与补录"><Earnings {...props}/></Fold>
   </section>

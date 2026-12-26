@@ -125,7 +125,7 @@ export function Comparison({data,hidden,manage,months,choose,account}:Props){
  </div>}
  <small>{account?"需有两期记录该账户市值及基准价格的快照。":"两期市值匹配到基准价格后，即可比较。"}</small>
  </div>}
- <details className="benchMethod"><summary>收益怎么算<ChevronDown size={16}/></summary>
+ <details className="benchMethod"><summary>收益计算口径<ChevronDown size={16}/></summary>
  <div>
  <p>{account?"仅统计所选账户的持仓，剔除买卖金额的影响。":"仅统计股票、ETF 和 BTC，不含现金和 QDII。月度全资产快照单独保存。"}</p>
  {r.ready&&<p>{r.points.length} 个共同观测日{!hidden&&" · 区间净买入 "+usd(r.external,true)}。{r.from!==r.first?.date||r.through!==r.last?.date||r.points.length!==r.used?"只连结有基准价格的日期，期间买卖金额仍计入。":""}</p>}

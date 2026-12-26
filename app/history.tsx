@@ -93,9 +93,9 @@ function Edit({data:raw,save,busy,initial,back,done}:Pick<Props,"data"|"save"|"b
  {!now&&!!current?.accounts?.length&&<small>修改历史总额会移除当天的分账户明细。只修正买卖金额会保留明细。</small>}
  {current?.needsValue&&<label className="check"><input type="checkbox" required/>交易有更正，缺少当日价格。我已按当天对账单核实市值。</label>}
  {previous?<div className="cashFields">
-  <b>这段时间，买入和卖出相差多少？</b>
-  <small>{previous.date} 至 {day}。买入额减去卖出额。例如买入 100 美元、卖出 40 美元，选「净买入」填 60。</small>
-  {current?.flow!==undefined&&<small>目前记录为{flowLabel(current.flow)}。这里改的是这段时间的合计，不要重复加上已登记的交易。</small>}
+  <b>期间净买入额</b>
+  <small>{previous.date} 至 {day}。净买入额 = 买入金额 − 卖出金额。</small>
+  {current?.flow!==undefined&&<small>已记录{flowLabel(current.flow)}。修正后将替换期间合计。</small>}
   <NetInput value={current?.flow} pending={!!waiting}/>
  </div>:<small>首日市值是计算起点，无需填写买卖金额。</small>}
  {recorded.length>0&&<Records items={recorded}/>}

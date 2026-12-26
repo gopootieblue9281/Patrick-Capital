@@ -131,6 +131,17 @@ button,summary{touch-action:manipulation}
 .wBreak p{margin-top:10px;font-size:.91rem}
 .wBreak span,.wCash span{color:var(--second)}
 .wBreak>small{grid-column:1/-1;color:var(--second);line-height:1.65}
+.wTitle{display:flex;gap:6px;align-items:center;min-height:26px;color:var(--title)}
+.wTitle>button{margin:-7px 0 -7px -3px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:var(--muted)}
+.wTitle>button:is(:hover,:focus-visible){color:var(--green);background:var(--pos)}
+.wTitle>button:focus-visible{outline:2px solid var(--green)}
+.wBreak .wPeriod{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:.8125rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.wBreak .wPeriod span{color:inherit}
+.wMethod{margin:0 0 16px}
+.wMethod dt{font-size:.9375rem;font-weight:600;color:var(--title)}
+.wMethod dd{font-size:.9375rem;margin:5px 0 15px;color:var(--second)}
+.wMethod dd small{display:block;margin-top:5px;line-height:1.55}
+.wMethod+.wHint{display:block;padding-top:14px;border-top:1px solid var(--divider)}
 .wScope,.wScope>div{display:flex;align-items:center}
 .wScope{gap:12px;justify-content:space-between;padding:0 24px 14px}
 .wScope>div{border-radius:10px;background:var(--sub);padding:3px;gap:2px}
