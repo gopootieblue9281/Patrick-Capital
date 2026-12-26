@@ -12,7 +12,7 @@ export const tradingDay=(crypto:boolean)=>crypto?today():new Intl.DateTimeFormat
 export const cashAt=(data:Data,account:string)=>data.positions.reduce((v,p)=>v+(p.kind==="现金"&&same(p.account,account)?market(p):0),0)
 export const accountList=(d:Data)=>accountAllocations(d.positions).map(a=>a.account)
 export const describe=(t:Activity)=>t.action==="deposit"?"存入现金":t.action==="withdraw"?"取出现金":t.action==="transfer"?"账户间划转":
- t.action==="buy"?(t.funding==="cash"?"使用已有现金":"组合外资金"):(t.funding==="cash"?"留在账户":"转出组合")
+ t.action==="buy"?"现金减少":"现金增加"
 export const changeOf=(t:Activity)=>t.funding==="cash"?0:t.action==="buy"||t.action==="deposit"?t.paid:-t.paid
 const fill=(t:Activity):Book[number]=>[t.ticker,t.date,t.account,t.units,t.price,t.paid,t.action==="sell"?1:0,false]
 export const sameFill=(t:Activity,b:Book[number])=>shareClass(t.ticker)===shareClass(b[0])&&t.date===b[1]&&same(t.account,b[2])&&
@@ -29,7 +29,7 @@ export function moveCash(positions:Pos[],account:string,amount:number,id:string)
  if(rows.length>1)throw Error("该账户有多条现金记录，请先合并余额。")
  const cash=rows[0]
  const balance=Number(((cash?.units||0)+amount).toFixed(10))
- if(balance<0)throw Error("这个账户在首页记录的现金不足。若钱来自组合外，请选「组合外资金」。")
+ if(balance<0)throw Error("旧记录中的账户现金不足，请检查原有交易。")
  if(!balance)return positions.filter(p=>p!==cash)
  if(cash)return positions.map(p=>p===cash?{...p,units:balance}:p)
  return positions.concat({account,id,ticker:"USD",name:"美元现金",kind:"现金",units:balance,price:1,cost:1})

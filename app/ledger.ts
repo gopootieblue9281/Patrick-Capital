@@ -1,5 +1,5 @@
-import {accountAllocations,brokerLabel,fmt,market,securityHistory,shareClass,sum,symbols,today,usd,
- type Activity,type Book,type Data} from "./model"
+import {accountAllocations,isUnassigned,brokerLabel,fmt,market,securityHistory,shareClass,sum,symbols,today,usd,
+ type Activity,type Data,type IncomeEvent} from "./model"
 import {annualHistory,annualSources,type AnnualInputs} from "./annual"
 import {changeOf,combinedBook,describe,sameFill} from "./journal"
 import {cashLeg} from "./revise"
@@ -8,6 +8,7 @@ import {mergeEntries,positionAttribution} from "./returns"
 export type Row={
  date:string;account:string;other?:string;ticker:string;amount:number;type:string
  units?:number;price?:number;note?:string;entry?:Activity
+ settlement?:IncomeEvent;editableIncome?:boolean
 }
 export const actionName={buy:"买入",sell:"卖出",deposit:"存入",withdraw:"取出",transfer:"互转"}
 export const dateKey=(d:string)=>d.slice(0,7)
@@ -52,14 +53,19 @@ export function ledger(input:AnnualInputs){
     type:t.sell?"卖出":"买入",note,entry})
   }
  }
- for(const [date,symbol,broker,kind,amount] of cash.values()){
+ // Keep a confirmed exit attached to its sale. It is never a second trade.
+ const manual=new Set(mergeEntries(input.income,data.entries).extras)
+ for(const settlement of cash.values()){
+  const [date,symbol,broker,kind,amount]=settlement
   const ticker=shareClass(symbol),account=brokerLabel(broker)
-  if(kind!=="dividend"&&rows.some(t=>t.type==="卖出"&&t.date===date&&t.ticker===ticker&&t.account===account))continue
-  rows.push({date,ticker,account,amount:amount/100,type:kind==="dividend"?"股息":"清仓盈亏",
-   note:kind==="dividend"?"实收":"仅有结算金额，不计入卖出额"})
+  const linked=kind!=="dividend"&&rows.find(t=>t.type==="卖出"&&t.date===date&&t.ticker===ticker&&t.account===account)
+  const editableIncome=manual.has(settlement)
+  if(linked){linked.settlement=settlement;linked.editableIncome=editableIncome;continue}
+  rows.push({date,ticker,account,amount:amount/100,type:kind==="dividend"?"股息":"清仓盈亏",settlement,editableIncome,
+   note:kind==="dividend"?"实收股息":kind==="transfer"?"迁移清仓":"仅记录清仓盈亏"})
  }
  rows.sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker))
- const accounts=[...new Set([...accountAllocations(data.positions).map(x=>x.name),...rows.flatMap(r=>r.other?[r.account,r.other]:[r.account])])]
+ const accounts=[...new Set([...accountAllocations(data.positions).map(x=>x.name),...rows.flatMap(r=>r.other?[r.account,r.other]:[r.account]).filter(a=>!isUnassigned(a))])]
  const years=distinct([today(),...rows.map(r=>r.date),...data.snapshots.map(s=>s.date)].map(yearKey)).reverse()
  return {raw,rows,accounts,years,codes:distinct(rows.map(r=>r.ticker)),book,cash}
 }
@@ -167,9 +173,9 @@ export function audit(input:AnnualInputs,result:ReturnType<typeof ledger>){
  const last=data.snapshots.at(-1)
  if(last&&last.date===data.asOf&&Math.abs(last.total-sum(data.positions,market))>.005)invalid.add(last.date+" 最新快照与持仓总额不符。")
  const flows=capital(data)
- if(flows.unknown)invalid.add(flows.unknown+" 期资金进出记录不完整。")
- if(flows.adjusted)invalid.add("部分快照的资金进出有手动调整。")
- add("现金与快照",data.snapshots.length?"金额一致":"暂无快照",[...invalid],["仅核对站内数据，不会更改券商余额或已存快照。"])
+ if(flows.unknown)invalid.add(flows.unknown+" 期买卖或旧现金记录不完整。")
+ if(flows.adjusted)invalid.add("部分快照手动调整过金额。")
+ add(data.journal?.some(t=>t.kind==="现金"||t.funding==="cash")?"旧现金记录与快照":"买卖与持仓快照",data.snapshots.length?"金额一致":"暂无快照",[...invalid],["仅核对站内数据，不会更改券商余额或已存快照。"])
  const history=annualHistory({...input,book,account:undefined}),incomeNotes:string[]=[]
  if(!income||!input.book||!archive||!seed)incomeNotes.push("部分历史来源未载入。")
  if(source.conflicts.length)incomeNotes.push(source.conflicts.length+" 笔收益与原始记录不一致。")
