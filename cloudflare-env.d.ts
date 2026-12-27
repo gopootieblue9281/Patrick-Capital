@@ -4,6 +4,7 @@ declare namespace Cloudflare {
     STRATEGY_LEDGER?: string;
     INCOME_HISTORY?: string;
     DIVIDEND_SUPPLEMENT?: string;
+    DIVIDEND_BROKERS?: string;
     SECURITY_BOOK?: string;
     CLOSED_STOCK_ARCHIVE?: string;
     ANNUAL_HISTORY?: string;

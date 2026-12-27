@@ -3,7 +3,7 @@ import {okxQuote,okxHighs} from "../../okx"
 import {env} from "cloudflare:workers"
 import {cachedFunds,syncFunds} from "./funds"
 import {handleMarket} from "./market"
-import {accountOrigins,withLastAccounts,incomeSource,extendIncome,bookSchema,closedArchiveSchema,annualSeedSchema,restorePlans,blank,schema,importBatch,addBatch,historySchema,withHistoryItems} from "../../model"
+import {accountOrigins,withLastAccounts,incomeSource,extendIncome,isUnassigned,bookSchema,closedArchiveSchema,annualSeedSchema,restorePlans,blank,schema,importBatch,addBatch,historySchema,withHistoryItems} from "../../model"
 import {getChatGPTUser,chatGPTSignInPath} from "../../chatgpt-auth"
 export const dynamic="force-dynamic"
 const bytes=(v:string)=>new TextEncoder().encode(v)
@@ -72,6 +72,20 @@ async function api(req:Request){
     ...(annualSeed?.income.rows??[]),...(closedArchive?.confirmed.rows??[])
    ])
   }catch{console.warn("Invalid supplemental dividend history")}
+ }
+ // Assign only existing unallocated receipts. The original cents, date and
+ // ticker stay intact. Validation rejects conflicting account keys.
+ if(income&&env.DIVIDEND_BROKERS){
+  try{
+   const labels=JSON.parse(env.DIVIDEND_BROKERS)
+   const rows=income.rows.map(row=>{
+    const [day,symbol,account,kind,cents]=row
+    if(kind!=="dividend"||!isUnassigned(account))return row
+    const broker=labels?.[day]?.[symbol]
+    return typeof broker==="string"?[day,symbol,broker,kind,cents]:row
+   })
+   income=incomeSource.parse({...income,rows})
+  }catch{console.warn("Invalid dividend broker assignments")}
  }
  let archive
  if(env.FULL_ASSET_HISTORY){
