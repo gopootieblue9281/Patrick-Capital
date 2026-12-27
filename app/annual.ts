@@ -1,5 +1,5 @@
 import {type Activity,type Data,type Book,type AnnualSeed,type IncomeSource,type IncomeEvent,type ClosedArchive,
- brokerLabel,shareClass,knownFunds,today,sum} from "./model"
+ brokerLabel,shareClass,knownFunds,today,sum,reconcileReceipts} from "./model"
 import {sectorOf} from "./sectors"
 import {mergeEntries} from "./returns"
 
@@ -35,7 +35,8 @@ export function annualSources({book,income,data,archive,seed}:AnnualInputs){
   missing.forEach(t=>seen.add(daySide(t)))
  }
  const cash=new Map<string,IncomeEvent>()
- for(const e of [...(seed?.income.rows??[]),...(archive?.confirmed.rows??[]),...mergeEntries(income,data.entries).rows]){
+ const receipts=[...(seed?.income.rows??[]),...(archive?.confirmed.rows??[]),...mergeEntries(income,data.entries).rows]
+ for(const e of reconcileReceipts(receipts)){
   cash.set(identity(e[1],e[2])+e[0]+(e[3]==="dividend"?"div":"exit"),e)
  }
  return {trades,cash}

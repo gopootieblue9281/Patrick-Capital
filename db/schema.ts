@@ -15,3 +15,12 @@ export const marketFeed=sqliteTable("market_feed",{
 export const fundDisclosures=sqliteTable("fund_disclosures",{
  id:integer("id").primaryKey(), checked:integer("checked").notNull(), payload:text("payload").notNull()
 });
+// Restore points are owner-scoped and never contain sessions or quote credentials.
+export const portfolioBackups=sqliteTable("portfolio_backups",{
+ id:text("id").primaryKey(),epoch:integer("epoch").notNull(),version:integer("version").notNull(),
+ day:text("day").notNull(),saved:integer("saved").notNull(),kind:text("kind").notNull(),
+ digest:text("digest").notNull(),payload:text("payload").notNull()
+});
+export const portfolioHistory=sqliteTable("portfolio_history",{
+ epoch:integer("epoch").primaryKey(),payload:text("payload").notNull()
+});

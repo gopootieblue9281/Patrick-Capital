@@ -53,7 +53,7 @@ export function dataHealth(items:Pos[],data:Data,risk:Risk,look:Data["look"],wei
  const issue=r.problem?.date||wait?.date||(test.error?test.date:undefined)
  const gap=history.length-r.matched
  list.push({name:"业绩基准 · 全部账户",status:issue||gap?"warn":r.ready?"ok":"idle",state:issue?"待核对":gap?"匹配不全":r.ready?"可比较":"积累中",
-  detail:[history.length+" 期快照中有 "+r.matched+" 期匹配 ETF 价格",issue&&issue===wait?.date?issue+" 净入金待确认":test.error||"",gap?gap+" 期缺少同期 ETF 价格，不回填现价。":""].filter(Boolean).join(" · "),to:"history",date:issue??history.find(s=>!s.etf)?.date})
+  detail:[history.length+" 期快照中有 "+r.matched+" 期匹配 ETF 价格",issue&&issue===wait?.date?issue+" 净买入额待确认":test.error||"",gap?gap+" 期缺少同期 ETF 价格，不回填现价。":""].filter(Boolean).join(" · "),to:"history",date:issue??history.find(s=>!s.etf)?.date})
  if(report.unrealized.length||report.conflicts){
   const problems=distinct(report.review.map(x=>x.ticker+"（"+x.note+"）"))
   const broker=distinct(report.brokerUnits)

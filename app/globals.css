@@ -42,7 +42,6 @@ nav button svg{display:none}
 .utilities svg{width:21px;height:21px}
 .utilities>i{width:1px;height:22px;background:var(--border);margin:0 10px 0 7px}
 .avatar{width:37px;height:37px;justify-content:center;font-size:.9rem;letter-spacing:-.035em;font-weight:650;border-radius:50%;color:#11644e;background:#d9efe7}
-.avatar:hover{box-shadow:0 0 0 4px var(--pos)}
 .dashboard{padding-top:33px;padding-bottom:36px}
 .titlebar{margin-bottom:24px;gap:15px}
 .heading{gap:14px}

@@ -176,3 +176,27 @@
  .vRoot .vExtra .annualSplit button{display:flex;justify-content:space-between;border:0}
 }
 .pastAge{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--divider);font-size:.9rem}.pastAge small{font-size:.8rem;color:var(--second)}.vClosedAge summary{color:var(--green)}
+
+/* V47. Keep the comparison selection and report inside Investment Performance. */
+.returnMode button{font-size:.875rem;padding:7px 12px;white-space:nowrap}
+.returnMode button:disabled{cursor:default;opacity:.58}
+.benchmark .returnNote{line-height:1.55}
+.yearOpen,.yearReview summary{display:flex;align-items:center;gap:9px;padding:15px 0;text-align:left;cursor:pointer}
+.yearOpen{width:100%;min-height:48px;color:var(--line);border-bottom:1px solid var(--border);font-size:1rem}
+.yearOpen span,.yearReview summary svg{margin-left:auto}
+.yearOpen span,.yearReview small{font-size:.875rem;color:var(--second)}
+.yearReview{min-height:0;overflow:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums;padding:0 2px 10px}
+.yearReview small{display:block;line-height:1.55}
+.yearHero{padding:16px 18px;background:var(--pos);border-radius:17px;margin-bottom:10px}
+.yearHero strong{display:block;font-size:clamp(1.75rem,7vw,2.35rem);letter-spacing:-.04em;margin:6px 0 12px;overflow-wrap:anywhere}
+.yearRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;min-height:36px;font-size:.95rem}
+.yearRow b{text-align:right;margin-left:auto;overflow-wrap:anywhere}
+.yearRow .logo{width:24px;height:24px}
+.yearReview section,.yearReview details{border-top:1px solid var(--border);margin-top:16px}
+.yearReview section{padding-top:16px}
+.yearReview section h3{font-size:1rem;margin:0 0 6px}
+.yearReview section small:last-child{margin-top:6px}
+.yearReview summary{list-style:none;font-weight:600}
+.yearReview summary::-webkit-details-marker{display:none}
+.yearReview details[open] summary svg{transform:rotate(180deg)}
+@media(max-width:420px){.returnMode button{padding:6px 9px}.yearHero{padding:12px}}

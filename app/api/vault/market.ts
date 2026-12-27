@@ -1,8 +1,10 @@
+import {prepareWrite} from "./backup"
+import {liveLimit} from "../../backup"
 import {env} from "cloudflare:workers"
 import {schema,symbols,withLastAccounts} from "../../model"
 import type {FeedState} from "../../feed-types"
 
-import {KeyRejected,Problem,latestAllowed,eligible,getDaily,type Cache} from "../../massive"
+import {KeyRejected,Problem,latestAllowed,eligible,getDaily,addDistributions,type Cache} from "../../massive"
 type Stored={key_box:string;quotes:string;tag:string}
 const utf=new TextEncoder()
 const pack=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes))
@@ -51,10 +53,16 @@ export async function handleMarket(db:D1Database,epoch:number,body:Record<string
  if(!row||row.version!==body.version)return fail("组合已在其他页面变更，请刷新页面。",409)
  const portfolio=withLastAccounts(schema.parse(JSON.parse(row.payload)))
  const to=latestAllowed(now)
+ let supplementOnly=false
  if(auto&&cache){
  const covered=portfolio.positions.every(p=>!eligible(p)||!p.referenceDate&&cache.prices[p.ticker]===p.price)
  const plans=symbols.every(s=>portfolio.plans[s].peakDate&&portfolio.plans[s].price===cache.prices[s])
- if(covered&&plans&&cache.closes?.[cache.date]&&(cache.date===to||now-cache.checked<15*60000&&latestAllowed(cache.checked)===to))return send({market:state})
+ if(covered&&plans&&cache.closes?.[cache.date]&&(cache.date===to||now-cache.checked<15*60000&&latestAllowed(cache.checked)===to)){
+   const due=cache.reinvestment?.through!==cache.date&&Object.keys(cache.closes).length>=100&&
+     now-(cache.distributionCheck??0)>=15*60000&&now-cache.checked>=75000&&!cache.missing.length
+   if(!due)return send({market:state})
+   supplementOnly=true
+ }
  }
  // Bound free-plan traffic even across overlapping tabs.
  const slot="market-feed"
@@ -69,25 +77,34 @@ export async function handleMarket(db:D1Database,epoch:number,body:Record<string
  let box=connect?await seal(key):stored?.key_box||"managed:1"
  const primary=useManaged?(box==="managed:2"?env.MASSIVE_BACKUP:env.MASSIVE_PRIMARY):connect?key:await unseal(box)
  if(!primary)throw new Problem("服务器密钥配置不可用。")
+ if(supplementOnly&&cache&&stored){
+  const updated=await addDistributions(primary,cache)
+  const write=await run("UPDATE market_feed SET quotes=?, tag=? WHERE id=1 AND tag=? AND "+session,JSON.stringify(updated),crypto.randomUUID(),stored.tag,epoch).run()
+  if(!write.meta.changes)return fail("行情已在其他页面更新，请刷新。",409)
+  return send({market:{...state,...updated}})
+ }
  let result
- try{result=await getDaily(primary,portfolio,to,cache)}
+ try{result=await getDaily(primary,portfolio,to,cache,true)}
  catch(e){
  if(!(e instanceof KeyRejected)||!useManaged||box!=="managed:1"||!env.MASSIVE_BACKUP||primary===env.MASSIVE_BACKUP)throw e
- result=await getDaily(env.MASSIVE_BACKUP,portfolio,to,cache)
+ result=await getDaily(env.MASSIVE_BACKUP,portfolio,to,cache,true)
  box="managed:2"
  }
  const {cache:quotes,next,warnings}=result
  const validData=schema.safeParse(next)
  if(!validData.success)throw new Problem("更新后组合超出存储范围，请检查持仓和快照。")
  const payload=JSON.stringify(validData.data)
- if(utf.encode(payload).length>620000)throw new Problem("组合数据已达上限，请精简后重试。")
+ if(utf.encode(payload).length>liveLimit)throw new Problem("组合数据已达上限，请精简后重试。")
  const tag=crypto.randomUUID()
  // Both writes are committed in one D1 batch, conditional on a current portfolio and active session.
  const update=run("INSERT INTO market_feed(id,key_box,quotes,tag) SELECT 1,?,?,? WHERE COALESCE((SELECT tag FROM market_feed WHERE id=1),'')=? AND EXISTS(SELECT 1 FROM vault WHERE id=1 AND version=? AND epoch=?) AND "+session+" ON CONFLICT(id) DO UPDATE SET key_box=excluded.key_box,quotes=excluded.quotes,tag=excluded.tag",
   box,JSON.stringify(quotes),tag,stored?.tag||"",row.version,epoch,epoch)
  const changed=payload!==row.payload
  const writes=[update]
- if(changed)writes.push(run("UPDATE vault SET payload=?, version=version+1 WHERE id=1 AND version=? AND epoch=? AND EXISTS(SELECT 1 FROM market_feed WHERE tag=?)",payload,row.version,epoch,tag))
+ if(changed){
+ const write=await prepareWrite(db,{...row,epoch},validData.data,"auto",{sql:"EXISTS(SELECT 1 FROM market_feed WHERE id=1 AND tag=?)",value:tag})
+ writes.push(...write.points,write.change)
+ }
  const saved=await db.batch(writes)
  if(!saved[0].meta.changes)return fail("会话或组合已变更，请刷新页面后重试。",409)
  const warning=warnings.length?((connect?"密钥已加密保存。":"")+"以下行情保留原价。"+warnings.join(" ")) :undefined

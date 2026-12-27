@@ -114,3 +114,85 @@ button,summary{touch-action:manipulation}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+/* Investment holdings and the separate, read-only monthly estimate */
+.assetNote small,.wImpact small,.wHint,.wCash small,.wScope{color:var(--second);font-size:.86rem;line-height:1.55}
+.assetNote>div:first-child b,.wCash b{color:var(--green)}
+.wCash>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.wCash span{color:var(--second)}
+.wScope,.wScope>div{display:flex;align-items:center}
+.wScope{gap:12px;justify-content:space-between;padding:0 24px 14px}
+.wScope>div{border-radius:10px;background:var(--sub);padding:3px;gap:2px}
+.wScope button{padding:5px 12px;border-radius:8px;min-height:32px;white-space:nowrap;font-size:.85rem}
+.wScope button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px #192d3714;color:var(--green);font-weight:600}
+.wCash,.wImpact{display:grid;gap:10px;min-width:0}
+.wCash{padding:16px;background:var(--sub);border-radius:15px}
+.wCash small.down{color:var(--down)}
+.wImpact{margin:3px 0;padding:14px 0;border-top:1px solid var(--divider);font-size:.93rem}
+.wImpact>div{display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.05fr));align-items:baseline;gap:5px;text-align:right;overflow-wrap:anywhere}
+.wImpact>div>:first-child{text-align:left}
+.wImpact>div>b{font-weight:550}
+.wImpact>div>b:last-child{color:var(--green)}
+.simForm .select .options{max-height:min(330px,43dvh);overflow:auto}
+.simForm>.wCash small{display:block}
+@media(max-width:650px){
+ .wScope{padding:0 14px 13px;gap:6px;flex-wrap:wrap}
+ .wScope button{padding:4px 9px;min-height:35px;font-size:.8rem}
+ .wImpact{font-size:clamp(.78rem,3.54vw,.91rem)}
+}
+@media(max-width:365px){
+ .wImpact>div{grid-template-columns:1fr 1fr}
+ .wImpact>div>:first-child{grid-column:1/-1;color:var(--second)}
+ .wImpact>div>:nth-child(2){text-align:left}
+ .wImpact>div>small:first-child{font-weight:600}
+ .wCash{padding:12px}
+}
+/* Overview and records */
+.assetNote{display:grid;grid-template-columns:1fr 1fr auto;gap:12px 20px;align-items:center;padding:19px 27px}
+.assetNote>div{display:grid;gap:3px;min-width:0}
+.assetNote b{font-size:1.35rem;line-height:1.35;font-weight:620;letter-spacing:-.025em;overflow-wrap:anywhere}
+.assetNote>small{grid-column:1/-1}
+.assetNote button{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:.88rem;min-height:36px}
+.feedStamps{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;min-width:0}
+.feedStamps button{color:var(--second);font-size:.86rem;min-height:32px;font-variant-numeric:tabular-nums}
+.feedStamps button:hover{color:var(--green)}
+.btcStamp{display:flex;align-items:center;gap:4px}
+.btcStamp:before{content:"";height:12px;width:1px;background:var(--border);margin-right:10px}
+.feedLine>.icon{flex-shrink:0}
+.recordDaily{display:grid;gap:10px}
+.recordDaily .logo{width:29px;height:29px}
+.recordDaily>.flex{margin-bottom:5px}
+.recordDaily small,.recordLine small{font-size:.85rem;line-height:1.6;color:var(--second);display:block}
+.recordLine{display:flex;align-items:center;gap:10px;font-size:.95rem;min-height:43px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--divider)}
+.recordLine>b:last-child,.recordMonths .recordLine>b{margin-left:auto}
+.recordMonths .recordLine>span:last-child:not(:first-child){min-width:5rem;text-align:right}
+.recordMonths .recordLine+.recordLine{margin-top:-12px}
+.vRoot .recordTools{padding-block:5px}
+.vFold>summary svg{margin-left:auto}
+.vFold>summary small+svg{margin-left:0}
+.recordTools .vFold>.vFold{border-top:1px solid var(--divider)}
+.recordTools .vFold>.vFold summary{font-size:.94rem;color:var(--second)}
+.recordTools .vFold>.strategyGrid{margin:0 0 15px}
+.vToday svg{color:var(--muted)}
+.vToday span:last-of-type:not(:first-child){font-size:.86rem}
+.titlebar.recordHead{flex-wrap:nowrap}
+.titlebar.recordHead .tools:has(.add){width:auto}
+.tradeEntry .seg.wide.recordModes{width:100%;margin-bottom:18px}
+.tradeEntry .seg.wide.recordModes button{min-width:0;white-space:nowrap;padding-inline:3px}
+.tradeEntry .recordModes button:nth-child(4){flex:1.45}
+@media(max-width:740px){
+ .assetNote{grid-template-columns:repeat(2,minmax(0,1fr));padding:16px 17px 5px;gap:10px}
+ .assetNote button{grid-column:1/-1;border-top:1px solid var(--divider);color:var(--second);font-size:.84rem;justify-content:flex-start;min-height:40px}
+ .assetNote button svg:last-child{margin-left:auto}
+ .assetNote>small{padding-bottom:7px}
+ .assetNote b{font-size:clamp(1.04rem,4.8vw,1.29rem)}
+ .feedStamps{column-gap:9px}
+ .feedStamps button{font-size:clamp(.75rem,3.6vw,.86rem)}
+ .btcStamp:before{margin-right:5px}
+ .tradeEntry .seg.wide.recordModes button{font-size:.86rem}
+ .vRoot .recordLine{gap:6px}
+ .recordMonths .recordLine>span:last-child:not(:first-child){min-width:4.3rem}
+}
+@media(min-width:741px){
+ .dashboard:has(.recordHead){max-width:920px}
+}

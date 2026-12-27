@@ -32,9 +32,30 @@ export function scopeSeries(d:Data,account?:string):Snapshot[]{
  })
  return rows
 }
+export type Receipt=Pick<import("./ledger").Row,"date"|"account"|"ticker"|"type"|"amount">
+// A snapshot is the end of the Beijing posting day. Attribute each posted
+// dividend exactly once, in (previous valuation, current valuation].
+export function incomeSeries(rows:Snapshot[],events:Receipt[],account?:string):Snapshot[]{
+ if(rows.length<2)return rows
+ const receipts=events.filter(e=>e.type==="股息"&&e.date>rows[0].date&&(!account||same(account,e.account)))
+   .sort((a,b)=>a.date.localeCompare(b.date))
+ let cursor=0
+ return rows.map(s=>{
+  const payouts:NonNullable<Snapshot["payouts"]>=[]
+  let cents=0
+  while(cursor<receipts.length&&receipts[cursor].date<=s.date){
+   const {date,ticker,amount}=receipts[cursor++]
+   payouts.push({date,ticker,amount})
+   cents+=Math.round(amount*100)
+  }
+  const {payouts:old,dividend:previous,...base}=s
+  return payouts.length?{...base,payouts,dividend:cents/100}:old||previous?base:s
+ })
+}
+
 export function interval(a:Snapshot,b:Snapshot){
  if(a.needsValue||b.needsValue||b.flow===undefined||b.needsFlow||b.date<=a.date)return null
- const gain=clean(b.total-b.flow-a.total)
+ const gain=clean(b.total-b.flow-a.total+(b.dividend??0))
  if(!Number.isFinite(gain)||b.total-b.flow<-.000001)return null
  return {gain,rate:a.total>0?gain/a.total*100:null}
 }
@@ -72,11 +93,12 @@ function breakdown(d:Data,a:Snapshot,b:Snapshot,gain:number,account?:string):Par
   if(Math.abs(x.units)>1e-9)return
   combined.set(x.ticker,(combined.get(x.ticker)??0)+x.gain)
  }
+ for(const e of b.payouts??[])combined.set(e.ticker,(combined.get(e.ticker)??0)+e.amount)
  const parts=Array.from(combined,([ticker,n])=>({ticker,gain:clean(n)})).sort((x,y)=>y.gain-x.gain||x.ticker.localeCompare(y.ticker))
  if(near(sum(parts,p=>p.gain),gain))return parts
 }
-export function lastChange(d:Data,account?:string,now=today()){
- const series=scopeSeries(d,account)
+export function lastChange(d:Data,account?:string,now=today(),events:Receipt[]=[]){
+ const series=incomeSeries(scopeSeries(d,account),events,account)
  const a=series.at(-2),b=series.at(-1)
  if(!a||!b||b.date!==d.snapshots.at(-1)?.date||b.date>now)return
  const change=interval(a,b)
@@ -85,7 +107,7 @@ export function lastChange(d:Data,account?:string,now=today()){
  if(!near(sum(current,market),b.total))return
  const single=span(a.date,b.date)===1
  const title=single?(b.date===now?"今日盈亏":"单日盈亏"):"两期盈亏"
- return {...change,title,single,from:a.date,to:b.date,parts:breakdown(d,a,b,change.gain,account)}
+ return {...change,title,single,dividend:b.dividend??0,from:a.date,to:b.date,parts:breakdown(d,a,b,change.gain,account)}
 }
 
 export type MonthReturn={month:string;from:string;to:string;gain:number;rate:number;partial:boolean}

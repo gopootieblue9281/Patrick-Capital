@@ -146,7 +146,7 @@ function RecordFields({date,existing,prior,busy,save}:{
   {existing?<div className="stack">
     <small>当日已记录 {usd(existing.total)}。{unchanged?"当前明细未修改。":existing.cny!=null?"替换将改用新填的美元明细，原人民币明细和折算口径将不再显示。":"保存会替换该日的快照。"}</small>
     {!unchanged&&<label className="check"><input type="checkbox" required/>确认替换 {date} 的记录</label>}
-  </div>:<small>{detail?"按美元市值合计，保存后可查看各项占比。":"仅保留总额，之后可以补录明细。"}不会改变当前持仓。</small>}
+  </div>:<small>{detail?"按美元合计，现金请单列为「现金」。保存后可查看各项占比。":"仅保留总额，之后可以补录明细。"}不会改变当前持仓。</small>}
   {error&&<small role="alert" className="down">{error}</small>}
   <button disabled={busy||unchanged} className="primary">{busy?"请稍候…":"保存快照"}</button>
  </form>
