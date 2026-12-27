@@ -85,7 +85,7 @@ function AnnualDetails({report,hidden,initial,account,close}:{report:Report;hidd
    </section>)}
   <div className="annualMethod">
    <p>卖出按美东成交日，股息按北京时间实际到账日。不含持仓浮盈浮亏。</p>
-   <details><summary>卖出盈亏怎么算</summary>
+   <details><summary>卖出盈亏计算口径</summary>
     <p>每个账户、每个标的单独算。买入后更新加权平均成本，部分卖出按卖出股数分摊成本，剩余持仓的单位成本保持不变。估算金额按每笔卖出四舍五入至美分。</p>
     <p>已有整轮确认盈亏的，优先用确认金额，并扣除往年已计入部分。迁移只计旧账户卖出的确认盈亏。缺少确认金额时，按成交记录估算，忽略手续费。若缺少期初成交，站内卖出可用当时记录的持仓均价估算。券商采用不同成本算法时，结算金额可能不同。</p>
    </details>

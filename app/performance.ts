@@ -16,7 +16,7 @@ export function moneyReturn(flows:Movement[],end:string,total:number):MoneyRetur
  const first=points[0],last=points.at(-1)
  const days=first?day(end)-day(first[0]):0
  const stop=(note:string):MoneyReturn=>({annual:null,period:null,days,note})
- if(!(days>0))return stop("需要跨日的资金记录")
+ if(!(days>0))return stop("需要跨日的买卖记录")
  if(!first||!last||first[1]<=0||last[1]>=0||last[0]>end||!Number.isFinite(total)||total<0)
   return stop("现金流缺少有效的投入或回款")
  const scale=points.reduce((a,[,v])=>a+Math.abs(v),0)
@@ -55,13 +55,16 @@ export function portfolioPeriod(all:Snapshot[],months=0){
  const incomplete=rows.find(s=>s.needsValue)
  if(incomplete)return {error:"请先修正 "+incomplete.date+" 的组合市值。",date:incomplete.date} as const
  const legs=[{date:first.date,amount:first.total}]
- let factor=1,added=0,removed=0
+ let factor=1,added=0,removed=0,dividends=0
  for(let i=1;i<rows.length;i++){
   const {date,total,flow,needsFlow}=rows[i],before=rows[i-1].total
-  if(needsFlow||flow===undefined)return {error:"请确认 "+date+" 的净出入金，避免把转入资金当作收益。",date} as const
-  if(before<=0||total<flow||!Number.isFinite(factor*(total-flow)/before*100))
-   return {error:"请检查期初市值和净出入金，或缩短区间。",date:before<=0?rows[i-1].date:date} as const
-  factor*=(total-flow)/before
+  if(needsFlow||flow===undefined)return {error:"请确认 "+date+" 的净买入额，避免把买入金额当作收益。",date} as const
+  if(before<=0||total<flow||!Number.isFinite(factor*(total-flow+(rows[i].dividend??0))/before*100))
+   return {error:"请检查期初市值和净买入额，或缩短区间。",date:before<=0?rows[i-1].date:date} as const
+  const payout=rows[i].dividend??0
+  factor*=(total-flow+payout)/before
+  dividends+=payout
+  for(const receipt of rows[i].payouts??[])legs.push({date:receipt.date,amount:-receipt.amount})
   if(flow){
    legs.push({date,amount:flow})
    if(flow>0)added+=flow
@@ -69,6 +72,6 @@ export function portfolioPeriod(all:Snapshot[],months=0){
   }
  }
  const net=added-removed
- return {rows,first,last,added,removed,net,gain:last.total-first.total-net,
+ return {rows,first,last,added,removed,net,dividends,gain:last.total-first.total-net+dividends,
   twr:100*(factor-1),weighted:moneyReturn(legs,last.date,last.total),legs} as const
 }

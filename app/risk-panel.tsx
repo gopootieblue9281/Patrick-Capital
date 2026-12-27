@@ -63,7 +63,10 @@ export function RiskPanel({risk,hidden,demo,showFunds,overview}:{overview:ReactN
  const [changes,change]=useState<Record<string,number>>({})
  const applied=available.find(x=>x.key===mode)
  const manual=!applied
- const inputs=useMemo(()=>applied?[{key:applied.key,drop:changes[applied.key]??applied.drop}]:draft.filter(x=>risk.targets.has(x.key)),[applied,changes,draft,risk])
+ const inputs=useMemo(()=>{
+  const selected=preset.find(x=>x.key===mode&&risk.targets.has(x.key))
+  return selected?[{key:selected.key,drop:changes[selected.key]??selected.drop}]:draft.filter(x=>risk.targets.has(x.key))
+ },[mode,changes,draft,risk])
  const outcome=useMemo(()=>stressTest(risk,inputs),[risk,inputs])
  const selected=risk.buckets.find(x=>x.name===detail)
  const total=risk.total
