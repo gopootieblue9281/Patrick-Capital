@@ -1,6 +1,7 @@
 "use client"
 import {useRef,useState} from "react"
 import {EventForm} from "./earnings"
+import {DividendEntry} from "./dividend-entry"
 import type {IncomeSource} from "./model"
 import type {Row} from "./ledger"
 import {Check,Plus} from "lucide-react"
@@ -20,6 +21,7 @@ export function TradeEntry({data,income,recorded,demo,action,book,initial,symbol
  const [code,setCode]=useState(""),[category,chooseKind]=useState<Pos["kind"]>("个股")
  const [account,setAccount]=useState(()=>{
   const owned=data.positions.filter(p=>p.ticker===ownedCode)
+  if(mode===1&&!owned.some(p=>same(p.account,initial)))return owned.length===1?owned[0].account:""
   return initial?(data.positions.find(p=>same(p.account,initial))?.account||initial):(owned.length===1?owned[0].account:"")
  }),[custom,customize]=useState("")
  const [input,amount]=useState(""),[quote,price]=useState(""),[exact,quantity]=useState(""),[slot,tier]=useState(0)
@@ -47,9 +49,11 @@ export function TradeEntry({data,income,recorded,demo,action,book,initial,symbol
  function selectAsset(v:string,selling:boolean){
   reset();pick(v)
   const list=options.find(p=>p.ticker===v)?.rows??[]
-  if(!initial&&list.length===1)setAccount(list[0].account)
-  else if(selling&&!list.some(p=>same(p.account,account)))setAccount(list.length===1?list[0].account:"")
-  else if(initial&&!selling)setAccount(initial)
+  const keep=v===ticker&&account&&(!selling||list.some(p=>same(p.account,account)))
+  if(keep)return
+  customize("")
+  if(initial&&(!selling||list.some(p=>same(p.account,initial))))setAccount(initial)
+  else setAccount(list.length===1?list[0].account:"")
  }
  async function submit(f:FormData){
   if(busy||saving.current)return
@@ -67,6 +71,7 @@ export function TradeEntry({data,income,recorded,demo,action,book,initial,symbol
     action:buy?"buy":"sell",funding:"external",slot
    },book)
    if(await save(next))close()
+   else warn("未保存，请核对内容或刷新后重试。")
   }catch(e){warn(e instanceof Error?e.message:"请检查成交信息。")}
   finally{saving.current=false}
  }
@@ -75,9 +80,10 @@ export function TradeEntry({data,income,recorded,demo,action,book,initial,symbol
     if(mode===i||busy)return
     setMode(i);selectAsset(adding&&i===1?"":ticker,i===1)
    }}>{label}</button>)}</div>
-   {mode>1?<EventForm key={mode} kind={mode===2?"dividend":"closed"} symbol={symbolCode||(symbol!=="USD"?symbol:undefined)} account={broker}
+   {mode===2?<DividendEntry data={data} income={income} recorded={recorded} initial={initial} symbol={symbolCode||symbol}
+    busy={busy} hidden={hidden} save={save} close={close}/>:mode===3?<EventForm key={mode} kind="closed" symbol={symbolCode||(symbol!=="USD"?symbol:undefined)} account={broker}
     data={data} income={income} recorded={recorded} save={save} busy={busy} onClose={close}/>:(
-  <form className="stack" onSubmit={e=>{e.preventDefault();void submit(new FormData(e.currentTarget))}}>
+  <form className={ticker?"stack":"stack emptyTrade"} onSubmit={e=>{e.preventDefault();void submit(new FormData(e.currentTarget))}}>
     <div className="accountField"><span>交易标的</span><Select label="交易标的" options={choices} placeholder="选择股票、ETF 或 BTC" extra="fieldSelect tradeSymbols" value={ticker} onChange={v=>selectAsset(v,!buy)}/></div>
     {adding&&<><div className="formGrid">
       <label>证券代码<input placeholder="如 AAPL" maxLength={15} required value={code} onChange={e=>{setCode(e.target.value.toUpperCase().trim());tier(0);quantity("")}}/></label>

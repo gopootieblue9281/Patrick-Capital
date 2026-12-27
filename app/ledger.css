@@ -170,3 +170,46 @@
 .recordActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .recordActions button{padding-inline:5px}
 .modal .recordSwitch button{flex:1}
+
+/* Dividend receipts stay independent, including the date on each statement. */
+.payoutPicker>.flex{color:var(--second);font-size:.9rem;margin:-6px 0 8px}
+.payoutPicker .textButton{gap:3px;min-height:36px;font-size:.9rem}
+.payoutGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.payoutGrid button{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--divider);border-radius:13px;text-align:left;font-size:.94rem;font-weight:550}
+.payoutGrid button:hover,.payoutGrid button:focus-visible{background:var(--pos);border-color:var(--line)}
+.payoutGrid button span:last-child{min-width:0;overflow-wrap:anywhere}
+.payoutGrid .logo{height:28px;width:28px}
+.tradeEntry .dividendEntry .tradeSymbols .options{width:100%;max-height:min(244px,38dvh)}
+.tradeEntry .dividendEntry .accountPicker .options,.tradeEntry .emptyTrade .accountPicker .options{
+ width:100%;min-width:0;top:auto;bottom:calc(100% + 6px);max-height:min(220px,37dvh)
+}
+.tradeEntry .emptyTrade .tradeSymbols .options{max-height:min(170px,36dvh)}
+.tradeEntry .emptyTrade .accountPicker .options{max-height:min(175px,32dvh)}
+@media(max-width:448px){
+ .payoutGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .payoutGrid button{font-size:.9rem;padding:9px 7px;gap:6px}
+}
+.payoutRow{display:grid;gap:10px;min-width:0}
+.payoutRow+.payoutRow{border-top:1px solid var(--divider);padding-top:15px}
+.payoutBroker{display:flex;gap:8px;align-items:center;font-weight:600;overflow-wrap:anywhere}
+.payoutBroker .brokerIcon{width:23px;height:23px}
+.payoutFields{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:12px}
+.payoutFields label{min-width:0;font-size:.87rem}
+.payoutFields input{min-height:46px;padding-inline:10px;font-variant-numeric:tabular-nums}
+.payoutFields input[type=date]{appearance:none;text-align:left}
+.payoutFields input:disabled{background:var(--sub);opacity:1}
+.payoutFields input[aria-invalid=true]{border-color:currentColor;color:var(--down)}
+.payoutForm .payoutSwitch{font-size:.88rem;align-self:flex-start;min-height:35px;margin:-5px 0}
+.payoutPosted{color:var(--green)}
+.recordSum{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;align-items:center;padding:13px 15px;border-radius:13px;background:var(--sub);font-size:.92rem}
+.recordSum b{color:var(--ink);font-size:1.06rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:420px){
+ .payoutFields{grid-template-columns:minmax(0,1.34fr) minmax(0,1fr);gap:8px}
+ .payoutFields input{padding-inline:6px}
+ .payoutFields label{font-size:.81rem}
+}
+@media(max-width:345px){
+ .payoutFields{grid-template-columns:minmax(0,1fr);gap:10px}
+ .payoutFields label{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:6px;font-size:.8rem}
+ .payoutFields input{font-size: .93rem}
+}

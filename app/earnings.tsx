@@ -1,5 +1,5 @@
 "use client"
-import {useState} from "react"
+import {useRef,useState} from "react"
 import {Trash2} from "lucide-react"
 import {type Book,type Data,type IncomeEvent,type IncomeSource,type Pos,isUnassigned,eventKey,incomeEvent,today,usd,brokerLabel,accountAllocations} from "./model"
 import type {Row} from "./ledger"
@@ -40,6 +40,7 @@ export function EventForm({item,kind,account,symbol,data,income,recorded,onClose
  item?:IncomeEvent;kind:Flow;account?:string;data:Data;income?:IncomeSource;onClose:(saved:boolean)=>void;save:Props["save"];busy:boolean
 }){
  const [error,setError]=useState(""),[removing,remove]=useState(false)
+ const inFlight=useRef(false)
  const merged=mergeEntries(income,data.entries)
  const accounts=[...new Set([...(account?[account]:[]),...accountAllocations(data.positions).map(p=>p.account),...merged.rows.map(r=>r[2]).filter(a=>!isUnassigned(a))])]
  const symbols=[...new Set([...data.positions.map(p=>p.ticker),...merged.rows.map(r=>r[1])])].sort()
@@ -47,15 +48,18 @@ export function EventForm({item,kind,account,symbol,data,income,recorded,onClose
  const prior=item?eventKey(item):""
  const base=data.entries?.filter(r=>eventKey(r)!==prior)??[]
  async function submit(row?:IncomeEvent){
-  if(busy)return
+  if(busy||inFlight.current)return
   setError("")
   if(row&&(mergeEntries(income,base).rows.some(t=>eventKey(t)===eventKey(row))||
    recorded.some(r=>r.settlement&&eventKey(r.settlement)!==prior&&eventKey(r.settlement)===eventKey(row)))){
    setError("这笔已记录，请在「交易记录」里查看。");return
   }
   if(item&&!merged.extras.some(r=>eventKey(r)===prior))return setError("记录已更新，请重新打开。")
-  if(await save({...data,entries:row?[...base,row]:base}))onClose(true)
-  else setError("未保存，请核对内容或刷新后重试。")
+  inFlight.current=true
+  try{
+   if(await save({...data,entries:row?[...base,row]:base}))onClose(true)
+   else setError("未保存，请核对内容或刷新后重试。")
+  }finally{inFlight.current=false}
  }
  const amountLabel=kind==="closed"?"清仓盈亏":"实际到账（税后）"
  const maxDay=kind==="dividend"?today():new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York"}).format(new Date())

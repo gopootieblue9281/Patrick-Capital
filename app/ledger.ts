@@ -3,7 +3,7 @@ import {accountAllocations,isUnassigned,brokerLabel,fmt,market,securityHistory,s
 import {annualHistory,annualSources,type AnnualInputs} from "./annual"
 import {changeOf,combinedBook,describe,sameFill} from "./journal"
 import {cashLeg} from "./revise"
-import {mergeEntries,positionAttribution} from "./returns"
+import {flowOf,mergeEntries,positionAttribution} from "./returns"
 
 export type Row={
  date:string;account:string;other?:string;ticker:string;amount:number;type:string
@@ -16,6 +16,19 @@ export const yearKey=(d:string)=>d.slice(0,4)
 export const cents=(v:number)=>Math.sign(v)*Math.round((Math.abs(v)+1e-10)*100)
 export const total=(rows:Row[],type:string)=>sum(rows.filter(r=>r.type===type),r=>cents(r.amount))/100
 export const accountMatch=(r:Row,account:string)=>!account||r.account===account||r.other===account
+export function recordsInScope(rows:Row[],account:string,code:string,kind:string,year:string){
+ return rows.filter(r=>accountMatch(r,account)&&(!code||shareClass(code)===r.ticker)&&r.date.startsWith(year)&&
+  (!kind||kind===r.type||(kind==="清仓盈亏"&&r.settlement&&flowOf(r.settlement)==="closed")))
+}
+export function recordMonth(shown:Row[],year:string,filtered:boolean,now=today()){
+ if(filtered&&shown.length)return dateKey(shown[0].date) // ledger sorts most recent first
+ return year&&year!==yearKey(now)?year+"-12":dateKey(now)
+}
+export function subtotal(rows:Row[],kind:string){
+ if(!rows.length)return null
+ if(kind==="清仓盈亏")return sum(rows,r=>r.settlement?.[4]??0)/100
+ return total(rows,kind)
+}
 const distinct=(values:string[])=>[...new Set(values)].sort()
 export function dayCells(month:string){
  const start=new Date(month+"-01T00:00:00Z")

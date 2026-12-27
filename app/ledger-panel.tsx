@@ -3,7 +3,7 @@ import {useState} from "react"
 import {CalendarRange,ChevronDown,ChevronLeft,ChevronRight,Eye,History,ListFilter,Pencil,RotateCcw,TrendingUp,CheckCircle2,Info} from "lucide-react"
 import {brokerLabel,fmt,today,usd,type Activity,type Data,type IncomeEvent} from "./model"
 import {type AnnualInputs} from "./annual"
-import {accountMatch,actionName,audit,floating,dateKey,dayCells,ledger,total,yearKey,type Row} from "./ledger"
+import {recordMonth,recordsInScope,subtotal,actionName,audit,floating,dateKey,dayCells,ledger,total,yearKey,type Row} from "./ledger"
 import {describe} from "./journal"
 import {EditTrade,receipt} from "./edit-trade"
 import {EventForm} from "./earnings"
@@ -22,7 +22,12 @@ function Filters({label,all,names,value,change}:{label:string;all:string;names:s
   </select><ChevronDown size={15}/>
  </label>
 }
-function Stats({rows}:{rows:Row[]}){
+function Stats({rows,kind}:{rows:Row[];kind:string}){
+ if(kind){
+  const amount=subtotal(rows,kind)
+  const name=kind==="股息"?"实收股息":kind==="清仓盈亏"?kind:kind+"金额"
+  return amount===null?null:<div className="recordSum"><span>{name}</span><b>{usd(amount,kind==="清仓盈亏")}</b></div>
+ }
  return <div className="pcStats">{["买入","卖出","股息"].map(type=><div key={type}>
   <small>{type==="股息"?"实收股息":type+"金额"}</small>
   <b data-long={total(rows,type)>=10000?"yes":undefined}>{rows.some(t=>t.type===type)?usd(total(rows,type)):"—"}</b>
@@ -61,12 +66,12 @@ function Rows({rows,edit,revise,exitOnly}:Edits&{rows:Row[];exitOnly?:boolean}){
   {rows.length>limit&&<button className="secondary" onClick={()=>more(limit+20)}>再看 {Math.min(20,rows.length-limit)} 笔</button>}
  </div>
 }
-function Calendar({rows,month,setMonth,years,pick,chosen,edit,revise}:Edits&{rows:Row[];month:string;setMonth:(s:string)=>void;years:string[];pick:(s:string)=>void;chosen:string}){
+function Calendar({rows,month,setMonth,years,pick,chosen,edit,revise,kind}:Edits&{rows:Row[];kind:string;month:string;setMonth:(s:string)=>void;years:string[];pick:(s:string)=>void;chosen:string}){
  const data=rows.filter(r=>dateKey(r.date)===month)
  const byDay=new Map<string,Set<string>>()
  for(const r of data){
   if(!byDay.has(r.date))byDay.set(r.date,new Set())
-  byDay.get(r.date)!.add(color(r.type))
+  byDay.get(r.date)!.add(color(kind||r.type))
  }
  const months=years.flatMap(year=>Array.from({length:12},(_,i)=>year+"-"+String(12-i).padStart(2,"0"))).filter(s=>s<=dateKey(today()))
  const index=months.indexOf(month)
@@ -90,10 +95,10 @@ function Calendar({rows,month,setMonth,years,pick,chosen,edit,revise}:Edits&{row
     </button>
    })}
   </div>
-  <div className="pcLegend">{["买入","卖出","股息","其他"].map(name=><span key={name}><i className={"pcDot "+color(name)}/>{name}</span>)}</div>
+  {!kind&&<div className="pcLegend">{["买入","卖出","股息","其他"].map(name=><span key={name}><i className={"pcDot "+color(name)}/>{name}</span>)}</div>}
   <div className="pcSubtitle"><b>{chosen||"本月"} · {selection.length} 笔</b>{chosen&&<button className="textButton" onClick={()=>pick("")}>查看整月</button>}</div>
-  <Stats rows={selection}/>
-  <Rows key={month+chosen} rows={selection} edit={edit} revise={revise}/>
+  <Stats rows={selection} kind={kind}/>
+  <Rows key={month+chosen} rows={selection} exitOnly={kind==="清仓盈亏"} edit={edit} revise={revise}/>
  </>
 }
 function Floating({data,result,account,choose}:{data:Data;result:ReturnType<typeof ledger>;account:string;choose:(v:string)=>void}){
@@ -158,20 +163,21 @@ export function LedgerPanel(props:Props){
  const [year,chooseYear]=useState("")
  const [account,chooseAccount]=useState(props.account?brokerLabel(props.account):"")
  const [code,pick]=useState(props.initialTicker||""),[kind,filter]=useState("")
- const [month,chooseMonth]=useState(dateKey(today())),[day,pickDay]=useState("")
+ const [requested,chooseMonth]=useState(""),[day,pickDay]=useState("")
  const [editing,select]=useState<{t:Activity;remove:boolean}>()
  const [cash,revise]=useState<IncomeEvent>()
  const [feedback,message]=useState("")
  const {rows,years,accounts,codes,raw}=result
  function setMonth(v:string){chooseMonth(v);pickDay("")}
  const edit:Choose=(t,remove)=>{select({t,remove});message("")}
- const focus=rows.filter(r=>accountMatch(r,account)&&(!code||code===r.ticker))
- const shown=focus.filter(r=>r.date.startsWith(year)&&(!kind||kind===r.type||(kind==="清仓盈亏"&&r.settlement&&flowOf(r.settlement)==="closed")))
- const active=[account,code,...(tab===0?[year,kind]:[])].filter(Boolean)
- const reset=()=>{pick("");chooseYear("");chooseAccount("");filter("");pickDay("")}
+ const shown=recordsInScope(rows,account,code,kind,year)
+ const active=[account,code,year,kind].filter(Boolean)
+ const month=requested||recordMonth(shown,year,active.length>0)
+ const selected=day.startsWith(month)&&shown.some(r=>r.date===day)?day:""
+ const reset=()=>{pick("");chooseYear("");chooseAccount("");filter("");setMonth("")}
  const types=["买入","卖出","股息","清仓盈亏",...["存入","取出","互转"].filter(k=>rows.some(r=>r.type===k))]
  return <>
-  {props.heading(code,account,tab===0?kind:"")}
+  {props.heading(code,account,kind)}
   <section className="card pcLedger recordPage" aria-label="交易记录">
   {masked?<button className="secondary recordReveal" onClick={()=>mask(false)}><Eye size={17}/>显示本页金额</button>:<>
    <div className="recordBar">
@@ -183,19 +189,18 @@ export function LedgerPanel(props:Props){
    <div className="pcScroll" key={tab}>
     {feedback&&<small className="pcSaved" role="status">{feedback}</small>}
     {filters&&<div className="pcFilters">
-     <Filters label="流水账户" all="全部账户" value={account} names={accounts.includes(account)||!account?accounts:[...accounts,account]} change={v=>{chooseAccount(v);pickDay("")}}/>
-     <Filters label="流水标的" all="全部标的" value={code} names={codes.includes(code)||!code?codes:[...codes,code]} change={v=>{pick(v);pickDay("")}}/>
-     {tab===0&&<>
-      <Filters label="流水年份" all="全部年份" value={year} names={years} change={chooseYear}/>
-      <Filters label="流水类型" all="全部类型" value={kind} names={types} change={filter}/>
-     </>}
+     <Filters label="流水账户" all="全部账户" value={account} names={accounts.includes(account)||!account?accounts:[...accounts,account]} change={v=>{chooseAccount(v);setMonth("")}}/>
+     <Filters label="流水标的" all="全部标的" value={code} names={codes.includes(code)||!code?codes:[...codes,code]} change={v=>{pick(v);setMonth("")}}/>
+     <Filters label="流水年份" all="全部年份" value={year} names={years.includes(year)||!year?years:[...years,year]} change={v=>{chooseYear(v);setMonth("")}}/>
+     <Filters label="流水类型" all="全部类型" value={kind} names={types} change={v=>{filter(v);setMonth("")}}/>
     </div>}
     {active.length>0&&<div className="recordSelection">
      <small>{active.join(" · ")}{tab===0?" · "+shown.length+" 笔":""}</small>
      <button className="textButton" onClick={reset}>清除筛选</button>
     </div>}
-    {tab===0?<Rows key={year+kind+account+code} rows={shown} exitOnly={kind==="清仓盈亏"} edit={edit} revise={revise}/>:
-     <Calendar rows={focus} month={month} setMonth={setMonth} years={years} chosen={day} pick={pickDay} edit={edit} revise={revise}/>}
+    {tab===0&&(kind==="股息"||kind==="清仓盈亏")&&<Stats rows={shown} kind={kind}/>}
+    {tab===0?<Rows key={JSON.stringify(active)} rows={shown} exitOnly={kind==="清仓盈亏"} edit={edit} revise={revise}/>:
+     <Calendar key={JSON.stringify(active)} kind={kind} rows={shown} month={month} setMonth={setMonth} years={year?[year]:years} chosen={selected} pick={pickDay} edit={edit} revise={revise}/>}
     <small className="pcFoot">美股按美东成交日，股息和 BTC 按北京时间。{(!props.book||!props.income||!props.archive||!props.seed)&&"部分历史记录未载入。"}</small>
    </div>
   </>}
