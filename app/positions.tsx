@@ -1,10 +1,9 @@
 "use client"
 import {useState,useMemo} from "react"
-import {Search,ArrowDownUp,ArrowDown,ArrowUp,SlidersHorizontal,Download,ChevronRight,FileUp,Pencil,Trash2,Check,Plus,TriangleAlert,X} from "lucide-react"
+import {Search,ArrowDownUp,ArrowDown,ArrowUp,SlidersHorizontal,Download,ChevronRight,Pencil,Trash2,Check,Plus,X} from "lucide-react"
 import {SecurityHighs} from "./peak-view"
 import {SecurityReturns} from "./earnings"
-import {mergeEntries} from "./returns"
-import {type IncomeSource,type Book,type Data,type Pos,type Group,kinds,position,market,groups,usd,pct,fmt,ratio,sum,symbols,levels,csv,fromCsv,schema,markEdit,adjustPlan,accountAllocations,brokerLabel,brokerBrands,storedAccount} from "./model"
+import {type IncomeSource,type Book,type Data,type Pos,type Group,kinds,position,market,groups,usd,pct,fmt,ratio,sum,accountAllocations,brokerLabel,brokerBrands,storedAccount} from "./model"
 import {Logo,Select,Modal,BrokerIcon,AccountField} from "./ui"
 import type {FeedState} from "./feed-types"
 export function download(name:string,txt:string){
@@ -104,42 +103,4 @@ export function PositionEditor({existing,list,initial,submit,close,busy,demo,pri
  {error&&<span className="down">{error}</span>}
  <div className="actions">{existing&&<button type="button" className="icon down push" aria-label="删除持仓" onClick={()=>confirm(true)}><Trash2 size={19}/></button>}<button className="secondary" type="button" onClick={close}>取消</button><button className="primary" disabled={busy} type="submit"><Check size={17}/>保存持仓</button></div>
  </form>}</Modal>
-}
-export function Transfer({data,demo,save,close,busy,income}:{income?:IncomeSource,data:Data,demo:boolean,save:(d:Data)=>void,close:()=>void,busy:boolean}){
- const [preview,show]=useState<Data|null>(null),[error,err]=useState("")
- async function read(file:File){
- show(null);err("")
- try{
- if(file.size>620000)throw Error("文件过大，请使用小于 620 KB 的文件")
- const raw=(await file.text()).replace(/^\uFEFF/,"")
- if(file.name.toLowerCase().endsWith(".csv")){
- const positions=fromCsv(raw)
- const next={...data,positions,plans:{...data.plans}}
- for(const s of symbols){const p=positions.find(x=>x.ticker===s);if(p)next.plans[s]=adjustPlan(data.plans[s],p.price,data.plans[s].high)}
- show(schema.parse(demo?next:markEdit(data,next)))
- }else{
- const parsed=JSON.parse(raw)
- if(!demo&&parsed.demo)throw Error("不能将演示备份恢复到私人组合")
- const valid=schema.safeParse(parsed.portfolio||parsed)
- if(!valid.success)throw Error("请检查备份的字段、快照日期及价格")
- const entries=mergeEntries(income,valid.data.entries??data.entries)
- if(entries.conflicts.length)throw Error("收益记录与已核对的台账冲突，请核对后重试。")
- show({...valid.data,entries:entries.extras})
- }
- }catch(e){err(e instanceof Error&&e.name==="Error"?e.message:"文件格式有误，请使用本站导出文件")}
- }
- return <Modal title="数据备份与恢复" close={close}><div className="stack">
- {preview?<><div className="notice"><TriangleAlert size={20}/>导入将覆盖当前组合，请先做好备份。{demo?"演示模式刷新即还原。":""}</div>
- <div className="summary"><div><small>投资持仓</small><b>{preview.positions.filter(x=>x.kind!=="现金").length} 条</b></div><div><small>合计市值</small><b>{usd(sum(preview.positions.filter(x=>x.kind!=="现金"),market))}</b></div></div>
- {preview.positions.some(x=>x.kind==="现金")&&<small>旧现金记录随备份保留，不计入投资持仓，也不会加到月度快照。</small>}
- <div className="actions"><button className="secondary" onClick={()=>show(null)}>返回</button><button className="primary" disabled={busy} onClick={()=>save(preview)}>确认覆盖</button></div></>:
- <><div className="formGrid">
- <button className="secondary" onClick={()=>download("positions-"+data.asOf+".csv",csv(data.positions))}><Download size={16}/>全部持仓 CSV</button>
- <button className="secondary" onClick={()=>download("capital-"+data.asOf+".json",JSON.stringify({portfolio:{...data,entries:mergeEntries(income,data.entries).rows},demo},null,2))}><Download size={16}/>完整备份 JSON</button></div>
- <small>导出文件含明细，未加密，请妥善保存。JSON 含收益记录，不含登录凭据。</small>
- <label className="file"><FileUp size={23}/>选择 CSV 或 JSON 文件<input type="file" accept=".csv,.json" onChange={e=>{const file=e.target.files?.[0];if(file)read(file);e.target.value=""}}/></label>
- <small>CSV 覆盖全部账户持仓并同步对应基金最新价。JSON 恢复含站内交易、快照、穿透和策略在内的完整组合。{demo?"演示数据刷新即还原，勿在演示模式导入真实资产。":""}</small>
- <button className="textButton" onClick={()=>download("portfolio-template.csv",csv([{id:"1",ticker:"VOO",name:"Vanguard S&P 500 ETF",account:"示例账户",units:1,cost:100,price:105,kind:"指数基金"}]))}>下载 CSV 模板</button>
- {error&&<span className="down">{error}</span>}</>}
- </div></Modal>
 }

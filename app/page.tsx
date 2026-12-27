@@ -14,7 +14,9 @@ import {ChecksPanel} from "./checks-panel"
 import {FloatingLink,LedgerPanel} from "./ledger-panel"
 import {combinedBook} from "./journal"
 import {Balance,Allocation,AssetHistory} from "./charts"
-import {Holdings,PositionEditor,Detail,Transfer} from "./positions"
+import {Holdings,PositionEditor,Detail} from "./positions"
+import {Transfer} from "./backup-panel"
+import type {BackupRequest,BackupResult} from "./backup"
 import {ClosedStocks} from "./closed-stocks"
 import {AnnualIncome} from "./annual-income"
 import releases from "./releases.json"
@@ -30,8 +32,8 @@ import type {FeedState,FeedAction} from "./feed-types"
 const nav=[["总览",LayoutDashboard],["组合分析",ChartPie],["加仓策略",Layers],["交易记录",ClipboardList]] as const
 const all="全部账户"
 type Dialog=""|"checks"|"trade"|"updates"|"position"|"settings"|"detail"|"info"|"io"|"setup"|"change"|"history"|"account"|"market"|"import"|"btc"
-type Mode="boot"|"demo"|"open"|"locked"|"error"
-type Result={serverTime?:number;releases?:Release[],origins?:AccountOrigin[],disclosures?:FundState,income?:IncomeSource,book?:Book,closedArchive?:ClosedArchive,annualSeed?:AnnualSeed,archive?:Data["fullHistory"],btc?:BtcDraft,quote?:{price:number;ts:number},draft?:ImportBatch,hasDraft?:boolean,market?:FeedState,tabKey?:string,mode:Mode,version:number,portfolio:Data,remember:boolean,owner:boolean,setupStatus?:"ready"|"signin"|"configuration"|"different",signInPath?:string,error?:string}
+type Mode="repair"|"boot"|"demo"|"open"|"locked"|"error"
+type Result=BackupResult&{serverTime?:number;releases?:Release[],origins?:AccountOrigin[],disclosures?:FundState,income?:IncomeSource,book?:Book,closedArchive?:ClosedArchive,annualSeed?:AnnualSeed,archive?:Data["fullHistory"],btc?:BtcDraft,quote?:{price:number;ts:number},draft?:ImportBatch,hasDraft?:boolean,market?:FeedState,tabKey?:string,mode:Mode,version:number,portfolio:Data,remember:boolean,owner:boolean,setupStatus?:"ready"|"signin"|"configuration"|"different",signInPath?:string,error?:string}
 async function request(body?:Record<string,unknown>,recover=false,signal?:AbortSignal):Promise<Result>{
  const headers=new Headers(body?{"Content-Type":"application/json","X-Capital":"1"}:undefined)
  const r=await fetch(recover?"/api/vault?recover=1":"/api/vault",{signal,method:body?"POST":"GET",cache:"no-store",headers,credentials:"same-origin",redirect:"error",body:body?JSON.stringify(body):undefined})
@@ -95,6 +97,22 @@ export default function Terminal(){
  const [lockFailed,setLockFailed]=useState(false)
  const version=useRef(0),generation=useRef(0),lastTouch=useRef(Date.now())
  const busy=saving||!!pending||btcBusy
+ const [backupIssue,warnBackup]=useState(false)
+ const backupRequest=useCallback<BackupRequest>(body=>request({version:version.current,...body}),[])
+ const transferring=panel==="io"
+ useEffect(()=>{
+  if(mode!=="open")return
+  let active=true
+  async function inspect(){
+   try{
+    let result=await backupRequest({action:"backup.status"})
+    if(active&&result.backup?.version!==version.current)result=await backupRequest({action:"backup.status"})
+    if(active)warnBackup(!result.backup?.verified||!!result.backup.warning)
+   }catch{if(active)warnBackup(true)}
+  }
+  void inspect()
+  return ()=>{active=false}
+ },[mode,backupRequest])
  const demo=mode==="demo"
  function close(){show("");setErr("")}
  function changeTab(i:number){if(i===3)setLedgerTicker(undefined);go(i);window.scrollTo({top:0,behavior:"instant"})}
@@ -222,7 +240,7 @@ export default function Terminal(){
  const lastCheck=useRef(0)
  const resumeMarket=useEffectEvent(()=>{void syncFeed("open")})
  useEffect(()=>{
-  if(mode!=="open"||busy||!feed?.connected||!feed.date)return
+  if(mode!=="open"||transferring||busy||!feed?.connected||!feed.date)return
   const activeFeed=feed,sessionDay=feed.date
   function refreshIfDue(){
    const now=Date.now()
@@ -238,7 +256,7 @@ export default function Terminal(){
   const timer=window.setInterval(refreshIfDue,20000)
   document.addEventListener("visibilitychange",refreshIfDue)
   return ()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfDue)}
- },[mode,busy,feed,remember])
+ },[mode,busy,feed,remember,transferring])
  const btc=data.positions.find(p=>p.ticker==="BTC"&&p.kind==="数字资产")
  async function refreshBTC(){
  if(!btc||saving||btcBusy||mode!=="open")return
@@ -272,7 +290,7 @@ export default function Terminal(){
  }
  useEffect(()=>{
  if(!btc)btcLastRequest.current=0
- if(mode!=="open"||!btc||saving||btcBusy)return
+ if(mode!=="open"||transferring||!btc||saving||btcBusy)return
  let timer:number|undefined
  function schedule(){
   window.clearTimeout(timer)
@@ -288,7 +306,7 @@ export default function Terminal(){
   window.clearTimeout(timer)
   document.removeEventListener("visibilitychange",schedule)
  }
- },[mode,btc,saving,btcBusy,remember])
+ },[mode,btc,saving,btcBusy,remember,transferring])
  // Read both feeds concurrently. Apply the quote to the latest portfolio after any market write.
  useEffect(()=>{
  if(!queued||pending||saving||mode!=="open")return
@@ -315,12 +333,12 @@ export default function Terminal(){
  setBusy(true);setErr("")
  const g=generation.current
  try{
- if(!demo){const r=await request({action:"save",version:version.current,portfolio:parsed.data});if(g!==generation.current)return false;version.current=r.version}
+ if(!demo){const r=await request({action:"save",version:version.current,portfolio:parsed.data,edited:true,importing:panel==="io"||panel==="import"});if(g!==generation.current)return false;version.current=r.version}
  replace(parsed.data)
  if(!next.positions.some(p=>p.kind!=="现金"&&brokerLabel(p.account)===brokerLabel(account)))pick(all)
  notify(demo?"演示组合已更新，刷新后还原":"已保存到私人组合")
  return true
- }catch(e){if((e as {status:number}).status===401)load({mode:"locked"} as Result);setErr(errText(e));return false}
+ }catch(e){if((e as {status:number}).status===401)load({mode:"locked"} as Result);else warnBackup(true);setErr(errText(e));return false}
  finally{setBusy(false)}
  }
  function openEditor(p?:Pos){if(pending||btcBusy){setErr("正在同步收盘价，请稍后编辑。");return}edit(p);show("position")}
@@ -362,6 +380,12 @@ export default function Terminal(){
   close();pickSection(n);changeTab(1)
   if(jump&&n===1)openFunds()
  }
+ const backupPanel=<Transfer income={income} data={data} hidden={hidden} demo={demo} repair={mode==="repair"} run={backupRequest} warn={warnBackup}
+  save={async d=>{if(await save(d)){pick(all);close()}}} reload={init} busy={busy} error={error} close={close}/>
+ if(mode==="repair")return <main className="gate"><div className="gatebox"><Brand/><div className="stack">
+ <p>当前组合无法读取，已暂停自动保存。</p>
+ <button className="primary" onClick={()=>show("io")}>从备份恢复</button><button className="secondary" onClick={init}>重新读取</button>
+ </div></div>{transferring&&backupPanel}</main>
  if(mode==="boot"||mode==="error"||mode==="locked")return <main className="gate"><div className="gatebox"><Brand/>
  {mode==="boot"?<div className="loading" aria-label="正在加载"/>:mode==="error"?<div className="stack"><p>{error}</p><button className="primary" onClick={init}><RefreshCw size={17}/>重新连接</button></div>:
  <div className="stack"><h2>私人组合</h2><p>{setupStatus==="different"?"当前账号与站点所有者不匹配。":"请使用站点所有者的 ChatGPT 账号登录。"}</p><a className="primary setupLink" target="_top" href={setupStatus==="different"?"/signout-with-chatgpt?return_to=%2F":signInPath||"/signin-with-chatgpt?return_to=%2F"}>{setupStatus==="different"?"切换账号":"使用 ChatGPT 登录"}</a></div>}
@@ -378,7 +402,7 @@ export default function Terminal(){
  <header><div className="shell topbar"><button className="home" aria-label="Patrick Capital 首页" onClick={()=>changeTab(0)}><Brand/></button>
  <nav>{[0,3,1,2].map(i=>{const [text,Icon]=nav[i];return <button key={text} aria-current={i===tab?"page":undefined} onClick={()=>changeTab(i)}><Icon size={20}/>{text}</button>})}</nav>
  <div className="flex utilities"><button className="icon" aria-label={dark?"切换为浅色":"切换为深色"} onClick={flip}>{dark?<Sun/>:<Moon/>}</button>
- <button className="icon" aria-label="偏好设置" title="偏好设置" onClick={()=>show("settings")}><Settings/></button>
+ <button className={"icon"+(backupIssue&&!demo?" backupDot":"")} aria-label="偏好设置" title="偏好设置" onClick={()=>show("settings")}><Settings/></button>
  <i/><span className="avatar" aria-hidden>PT</span></div>
  </div></header>
  <main className="shell dashboard">
@@ -417,7 +441,7 @@ export default function Terminal(){
  }} close={close} manual={()=>openEditor()}/>}
  {panel==="position"&&<PositionEditor prices={feed?.prices} existing={editing} list={data.positions} initial={account===all?"":account} submit={update} close={close} demo={demo} busy={busy}/>}
  {panel==="detail"&&row&&<Detail scopeTotal={sum(items,market)} wealthTotal={wealth?.total} manageTrades={()=>openLedger(shareClass(row.ticker))} trade={()=>trade(row.ticker)} book={book} data={data} income={income} account={account===all?undefined:account} g={row} feed={feed} hidden={hidden} close={close} edit={openEditor}/>}
- {panel==="io"&&<Transfer income={income} data={full?{...data,fullHistory:full}:data} demo={demo} save={async d=>{if(await save(d)){pick(all);close()}}} busy={busy} close={close}/>}
+ {transferring&&backupPanel}
  {panel==="info"&&<Modal title="走势说明" close={close}><div className="stack">
  <p>{demo?"当前所有金额、价格、走势、权重和指数均为虚构示例。图中各期曲线按所选组合的期末市值缩放，用于体验交互，不代表真实收益。":(account===all?"按北京时间记录股票、ETF 和 BTC 的持仓市值。现金和 QDII 只在全资产中统计。":"曲线只统计 "+brokerLabel(account)+" 已录入的持仓，末点按当前持仓和最近可用价格估值。旧快照没有账户明细的日期会跳过。")+"同一天保留最新估值。区间变动包含买卖和价格变化，不代表投资收益率。月度全资产历史单独保存。"} </p>
  {!demo&&origin&&<p>{origin.source==="btc"?"导入参考采用 "+origin.date+" 截图中的 BTC 数量与单价，不含待定投的 USDT。":"导入参考采用 "+origin.holdingsDate+" 的券商持仓和美东 "+origin.priceDate+" 的参考收盘价，按北京时间标在 "+origin.date+"。"}该参考值只用于分账户走势，不计入业绩基准。</p>}
@@ -431,7 +455,7 @@ export default function Terminal(){
  <button onClick={showFeed}><Activity/>行情数据源<span>{feed?.connected?"Massive":"设置"}</span></button>
  <button onClick={()=>manage()}><CalendarDays/>持仓市值记录<ChevronRight/></button>
  <button onClick={()=>{backTo.current=panel;show("checks")}}><ShieldCheck/>数据检查<ChevronRight/></button></>}
- <button onClick={()=>show("io")}><Download/>数据备份与恢复<ChevronRight/></button>
+ <button onClick={()=>show("io")}><Download/>数据备份与恢复{backupIssue&&!demo?<span className="down">请检查</span>:<ChevronRight/>}</button>
  <button type="button" onClick={()=>{backTo.current=panel;show("updates")}}><HistoryIcon/>更新日志<span className="logVersion">V{log.at(-1)?.version}<ChevronRight/></span></button>
  {demo&&<button onClick={()=>{replace(example());pick(all);close();notify("已还原演示组合")}}><RotateCcw/>还原演示组合<ChevronRight/></button>}
  <small>通过 ChatGPT 账号访问 · 北京时间</small></div></Modal>}

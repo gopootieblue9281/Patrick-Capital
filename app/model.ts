@@ -585,7 +585,7 @@ export function levelTotals(p:Plan){
 
 export const bookSchema=z.array(z.tuple([code,date,str,positive,positive,positive,z.union([z.literal(0),z.literal(1)]),z.boolean()])).max(3000)
 export type Book=z.infer<typeof bookSchema>
-// Private historical records are read-only and never enter a portfolio backup.
+// Historical sources remain read-only and travel separately in owner backups.
 export const closedArchiveSchema=z.object({
  trades:bookSchema,confirmed:incomeSource,featured:z.array(code).max(100)
 })

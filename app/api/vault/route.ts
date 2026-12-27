@@ -3,7 +3,9 @@ import {okxQuote,okxHighs} from "../../okx"
 import {env} from "cloudflare:workers"
 import {cachedFunds,syncFunds} from "./funds"
 import {handleMarket} from "./market"
-import {accountOrigins,withLastAccounts,incomeSource,extendIncome,isUnassigned,bookSchema,closedArchiveSchema,annualSeedSchema,restorePlans,blank,schema,importBatch,addBatch,historySchema,withHistoryItems} from "../../model"
+import {accountOrigins,withLastAccounts,restorePlans,schema,importBatch,addBatch} from "../../model"
+import {liveLimit} from "../../backup"
+import {commit,handleBackup,prepareWrite,records} from "./backup"
 import {getChatGPTUser,chatGPTSignInPath} from "../../chatgpt-auth"
 export const dynamic="force-dynamic"
 const bytes=(v:string)=>new TextEncoder().encode(v)
@@ -27,9 +29,9 @@ async function api(req:Request){
  let data:Record<string,unknown>={}
  if(req.method==="POST"){
  if(req.headers.get("X-Capital")!=="1"||req.headers.get("Sec-Fetch-Site")==="cross-site"||!req.headers.get("Content-Type")?.startsWith("application/json"))return fail("请求来源无效",403)
- if(Number(req.headers.get("Content-Length"))>700000)return fail("文件过大",413)
+ if(Number(req.headers.get("Content-Length"))>5_000_000)return fail("文件过大",413)
  const raw=await req.text()
- if(raw.length>680000)return fail("文件过大",413)
+ if(raw.length>5_000_000||bytes(raw).length>5_000_000)return fail("文件过大",413)
  try{data=JSON.parse(raw)}catch{return fail("无法识别数据")}
  }
  const action=data?.action
@@ -39,64 +41,25 @@ async function api(req:Request){
  if(req.method==="GET"){
  const row=await run("SELECT version,payload FROM vault WHERE id=1 AND epoch=?",info!.epoch).first<Rec>()
  if(!row)return send({mode:"locked"})
- let portfolio=withLastAccounts(JSON.parse(row.payload))
+ const context=await records(db,info.epoch)
+ const {income,book,closedArchive,annualSeed,archive}=context.sources
+ let decoded
+ try{decoded=schema.parse(JSON.parse(row.payload))}catch{return send({mode:"repair",version:row.version})}
+ let portfolio=withLastAccounts(decoded)
  if(env.STRATEGY_LEDGER&&portfolio.brokerImport&&(!portfolio.plans.VOO.trades||!portfolio.plans.QQQM.trades)){
    // Only attach historical classifications. Never replay buys into existing balances.
    const seeded=restorePlans(schema.parse(portfolio),JSON.parse(env.STRATEGY_LEDGER))
    const payload=JSON.stringify({...portfolio,plans:seeded.plans})
-   if(bytes(payload).length>620000)return fail("组合过大，无法载入策略。",413)
-   const saved=await run("UPDATE vault SET payload=?, version=version+1 WHERE id=1 AND version=? AND epoch=?",payload,row.version,info.epoch).run()
-   if(!saved.meta.changes)return fail("组合已更新，请刷新。",409)
-   row.version++;portfolio=seeded
+   if(bytes(payload).length>liveLimit)return fail("组合过大，无法载入策略。",413)
+   const saved=await commit(db,await prepareWrite(db,{...row,epoch:info.epoch},seeded,"import",undefined,context))
+   if(!saved)return fail("组合已更新，请刷新。",409)
+   row.version++;portfolio=seeded;row.payload=JSON.stringify(seeded)
  }
  let disclosures
  try{
   const cached=await cachedFunds(db)
   if(cached.checked)disclosures=cached
  }catch{ /* market snapshots and owner access do not depend on the secondary cache */ }
- let income
- try{if(env.INCOME_HISTORY)income=incomeSource.parse(JSON.parse(env.INCOME_HISTORY))}catch{console.warn("Invalid income history")}
- let book
- try{if(env.SECURITY_BOOK)book=bookSchema.parse(JSON.parse(env.SECURITY_BOOK))}catch{console.warn("Invalid security history")}
- let closedArchive
- try{if(env.CLOSED_STOCK_ARCHIVE)closedArchive=closedArchiveSchema.parse(JSON.parse(env.CLOSED_STOCK_ARCHIVE))}catch{console.warn("Invalid closed stock archive")}
- let annualSeed
- try{
-  if(env.ANNUAL_HISTORY)annualSeed=annualSeedSchema.parse(JSON.parse(env.ANNUAL_HISTORY))
- }catch{console.warn("Invalid annual income history")}
- // Runtime-only receipts are restricted to authenticated owner reads.
- // No balance, trade, or monthly snapshot is written by this overlay.
- if(income&&env.DIVIDEND_SUPPLEMENT){
-  try{
-   income=extendIncome(income,JSON.parse(env.DIVIDEND_SUPPLEMENT),[
-    ...(annualSeed?.income.rows??[]),...(closedArchive?.confirmed.rows??[])
-   ])
-  }catch{console.warn("Invalid supplemental dividend history")}
- }
- // Assign only existing unallocated receipts. The original cents, date and
- // ticker stay intact. Validation rejects conflicting account keys.
- if(income&&env.DIVIDEND_BROKERS){
-  try{
-   const labels=JSON.parse(env.DIVIDEND_BROKERS)
-   const rows=income.rows.map(row=>{
-    const [day,symbol,account,kind,cents]=row
-    if(kind!=="dividend"||!isUnassigned(account))return row
-    const broker=labels?.[day]?.[symbol]
-    return typeof broker==="string"?[day,symbol,broker,kind,cents]:row
-   })
-   income=incomeSource.parse({...income,rows})
-  }catch{console.warn("Invalid dividend broker assignments")}
- }
- let archive
- if(env.FULL_ASSET_HISTORY){
- try{archive=historySchema.parse(JSON.parse(env.FULL_ASSET_HISTORY))}catch{}
- }
- if(env.FULL_ASSET_DETAILS){
- try{
- const details=historySchema.parse(JSON.parse(env.FULL_ASSET_DETAILS))
- archive=withHistoryItems(archive,details)
- }catch{console.warn("Asset details could not be validated. Showing recorded totals.")}
- }
  const opening=(d:typeof portfolio)=>accountOrigins(d,env.BROKER_IMPORT_DRAFT,env.BTC_IMPORT_DRAFT)
  // Apply only the authorized batch, inside an unlocked session. Never repeat after a restore.
  if(env.BROKER_IMPORT_DRAFT&&!portfolio.brokerImport){
@@ -108,12 +71,12 @@ async function api(req:Request){
  if(merged.added.length&&checked.success){
  const payload=JSON.stringify(checked.data)
  const slot="import:broker:"+draft.date
- if(bytes(payload).length<=620000){
- const changed=await db.batch([
- run("UPDATE vault SET payload=?,version=version+1 WHERE id=1 AND version=? AND epoch=? AND NOT EXISTS(SELECT 1 FROM attempts WHERE slot=?)",payload,row.version,info!.epoch,slot),
+ if(bytes(payload).length<=liveLimit){
+ const write=await prepareWrite(db,{...row,epoch:info.epoch},checked.data,"import",{sql:"NOT EXISTS(SELECT 1 FROM attempts WHERE slot=?)",value:slot},context)
+ const changed=await db.batch([...write.points,write.change,
  run("INSERT OR IGNORE INTO attempts(slot,until,n) SELECT ?,?,1 WHERE EXISTS(SELECT 1 FROM vault WHERE id=1 AND version=? AND payload=?)",slot,Number.MAX_SAFE_INTEGER,row.version+1,payload)
  ])
- if(changed[0].meta.changes)return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:row.version+1,portfolio:checked.data,origins:opening(checked.data),remember:true})
+ if(changed[write.points.length].meta.changes)return send({mode:"open",serverTime:Date.now(),disclosures,income,book,closedArchive,annualSeed,archive,version:row.version+1,portfolio:checked.data,origins:opening(checked.data),remember:true})
  const latest=await run("SELECT version,payload FROM vault WHERE id=1 AND epoch=?",info!.epoch).first<Rec>()
  if(!latest)return send({mode:"locked"})
  const current=withLastAccounts(JSON.parse(latest.payload))
@@ -147,13 +110,22 @@ async function api(req:Request){
  }
  if(typeof action==="string"&&action.startsWith("market."))return handleMarket(db,info!.epoch,data,send)
  if(action==="touch")return send({ok:true})
+ if(typeof action==="string"&&action.startsWith("backup.")){
+ const now=await run("SELECT epoch,version,payload FROM vault WHERE id=1 AND epoch=?",info.epoch).first<Rec>()
+ if(!now)return fail("请刷新并重试。",409)
+ return handleBackup(db,now,data,send)
+ }
  if(action==="save"){
  const parsed=schema.safeParse(data.portfolio)
  if(!parsed.success||typeof data.version!=="number")return fail("数据格式有误，请检查代码、价格与日期")
  const payload=JSON.stringify(parsed.data)
- if(bytes(payload).length>620000)return fail("数据超过存储上限，请精简后重试")
- const res=await run("UPDATE vault SET version=version+1,payload=? WHERE id=1 AND version=? AND epoch=?",payload,data.version,info!.epoch).run()
- if(!res.meta.changes)return fail("另一窗口已修改组合，请刷新后重试",409)
+ if(bytes(payload).length>liveLimit)return fail("数据超过存储上限，请精简后重试")
+ const row=await run("SELECT epoch,version,payload FROM vault WHERE id=1 AND epoch=?",info.epoch).first<Rec>()
+ if(!row||row.version!==data.version)return fail("另一窗口已修改组合，请刷新后重试",409)
+ try{
+ const write=await prepareWrite(db,row,parsed.data,data.importing===true?"import":data.edited===true?"before":"auto")
+ if(!await commit(db,write))return fail("另一窗口已修改组合，请刷新后重试",409)
+ }catch{return fail("未能安全备份并保存，请检查备份状态后重试。",503)}
  return send({version:data.version+1})
  }
  return fail("无效操作",403)

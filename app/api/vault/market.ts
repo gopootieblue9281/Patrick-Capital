@@ -1,3 +1,5 @@
+import {prepareWrite} from "./backup"
+import {liveLimit} from "../../backup"
 import {env} from "cloudflare:workers"
 import {schema,symbols,withLastAccounts} from "../../model"
 import type {FeedState} from "../../feed-types"
@@ -92,14 +94,17 @@ export async function handleMarket(db:D1Database,epoch:number,body:Record<string
  const validData=schema.safeParse(next)
  if(!validData.success)throw new Problem("更新后组合超出存储范围，请检查持仓和快照。")
  const payload=JSON.stringify(validData.data)
- if(utf.encode(payload).length>620000)throw new Problem("组合数据已达上限，请精简后重试。")
+ if(utf.encode(payload).length>liveLimit)throw new Problem("组合数据已达上限，请精简后重试。")
  const tag=crypto.randomUUID()
  // Both writes are committed in one D1 batch, conditional on a current portfolio and active session.
  const update=run("INSERT INTO market_feed(id,key_box,quotes,tag) SELECT 1,?,?,? WHERE COALESCE((SELECT tag FROM market_feed WHERE id=1),'')=? AND EXISTS(SELECT 1 FROM vault WHERE id=1 AND version=? AND epoch=?) AND "+session+" ON CONFLICT(id) DO UPDATE SET key_box=excluded.key_box,quotes=excluded.quotes,tag=excluded.tag",
   box,JSON.stringify(quotes),tag,stored?.tag||"",row.version,epoch,epoch)
  const changed=payload!==row.payload
  const writes=[update]
- if(changed)writes.push(run("UPDATE vault SET payload=?, version=version+1 WHERE id=1 AND version=? AND epoch=? AND EXISTS(SELECT 1 FROM market_feed WHERE tag=?)",payload,row.version,epoch,tag))
+ if(changed){
+ const write=await prepareWrite(db,{...row,epoch},validData.data,"auto",{sql:"EXISTS(SELECT 1 FROM market_feed WHERE id=1 AND tag=?)",value:tag})
+ writes.push(...write.points,write.change)
+ }
  const saved=await db.batch(writes)
  if(!saved[0].meta.changes)return fail("会话或组合已变更，请刷新页面后重试。",409)
  const warning=warnings.length?((connect?"密钥已加密保存。":"")+"以下行情保留原价。"+warnings.join(" ")) :undefined

@@ -9,7 +9,7 @@ for(const file of readdirSync("drizzle").filter(f=>f.endsWith(".sql")).sort())db
 let user=null
 function prepare(q){
  const stmt=db.prepare(q)
- return {bind(...values){return {first(){return stmt.get(...values)},run(){return {meta:stmt.run(...values)}}}}}
+ return {bind(...values){return {all(){return {results:stmt.all(...values)}},first(){return stmt.get(...values)},run(){return {meta:stmt.run(...values)}}}}}
 }
 const mocks={
  "cloudflare:workers":{env:{DB:{prepare,batch:items=>items.map(x=>x.run())},SETUP_OWNER_EMAIL:"sample@example.test"}},
@@ -27,6 +27,9 @@ mocks["../../releases.json"]={default:req("../app/releases.json")}
 mocks["./model"]=m
 mocks["./price-highs"]=load("app/price-highs.ts")
 mocks["../../massive"]=load("app/massive.ts")
+mocks["../../returns"]=load("app/returns.ts")
+mocks["../../backup"]=load("app/backup.ts")
+mocks["./backup"]=load("app/api/vault/backup.ts")
 mocks["./market"]=load("app/api/vault/market.ts")
 mocks["./disclosures.json"]={default:req("../app/disclosures.json")}
 const fundsApi=mocks["../../funds"]=load("app/funds.ts")

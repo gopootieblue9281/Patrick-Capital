@@ -213,3 +213,41 @@
  .payoutFields label{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:6px;font-size:.8rem}
  .payoutFields input{font-size: .93rem}
 }
+
+/* Owner backup and recovery */
+.backupDot{position:relative}
+.backupDot:after{content:"";position:absolute;right:4px;top:4px;border-radius:50%;width:8px;height:8px;background:var(--down);box-shadow:0 0 0 2px var(--card)}
+.backupPanel .stack{gap:14px}
+.backupPanel small{line-height:1.55;color:var(--second);font-size:.82rem}
+.backupPanel small.down{color:var(--down)}
+.backupPanel small.up{color:var(--up)}
+.backupPanel .file{display:flex;flex-direction:row;justify-content:center;gap:8px;padding:14px 6px;font-size:.92rem}
+.backupPanel .file:focus-within{outline:2px solid var(--green)}
+.backupSummary{background:linear-gradient(120deg,var(--pos),var(--sub));border-radius:15px;padding:14px 16px;color:var(--green)}
+.backupSummary.warning{background:var(--sub);color:var(--second)}
+.backupSummary p{margin:8px 0 0;font-size:.85rem}
+.backupTitle,.backupHistory summary,.backupHistory button,.backupNotice,.backupMetrics span{display:flex;align-items:center;gap:8px}
+.backupTitle{font-size:.94rem;font-weight:600;margin-bottom:5px}
+.backupTitle .icon,.backupTitle small,.backupHistory summary span,.backupMetrics b{margin-left:auto}
+.backupTitle .icon{width:28px;height:28px}
+.backupTitle small{font-size:.74rem;font-weight:400}
+.backupSummary strong{font-size:1.1rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.backupSummary .secondary{background:var(--card);margin-top:13px;width:100%;min-height:38px;color:var(--green);border:1px solid var(--border-lite);font-size:.88rem}
+.backupHistory{border-bottom:1px solid var(--divider);padding-bottom:7px}
+.backupHistory summary{cursor:pointer;min-height:44px;font-size:.95rem;font-weight:600;list-style:none}
+.backupHistory summary::-webkit-details-marker{display:none}
+.backupHistory summary span{font-size:.86rem;color:var(--second);font-weight:400}
+.backupHistory[open] summary svg:last-child{transform:rotate(90deg)}
+.backupHistory>small{display:block;margin:4px 0 10px}
+.backupHistory button{width:100%;padding:10px 0;border-top:1px solid var(--divider);font-size:.86rem;color:var(--green)}
+.backupHistory button span{display:grid;gap:2px;color:var(--ink);margin-right:auto;text-align:left;font-weight:500;font-size:.92rem;font-variant-numeric:tabular-nums}
+.backupHistory button small{font-size:.78rem;font-weight:400}
+.backupHistory .textButton{justify-content:center}
+.backupFiles{display:grid;grid-template-columns:1fr;gap:9px}
+.backupFiles button{min-height:43px;font-size:.92rem}
+.backupPanel .backupValue{color:var(--ink);font-weight:650;font-size:1.7rem;letter-spacing:-.02em;margin:10px 0 2px;overflow-wrap:anywhere}
+.backupMetrics span{padding:10px 0;color:var(--second);font-size:.9rem;border-bottom:1px solid var(--divider)}
+.backupMetrics b{color:var(--ink);font-weight:550}
+.backupNotice{color:var(--second);font-size:.86rem;align-items:flex-start;line-height:1.55}
+.backupNotice svg{flex-shrink:0;margin-top:2px}
+@media(max-width:365px){.backupPanel .modalInner{padding:16px}.backupTitle{flex-wrap:wrap;gap:5px}.backupSummary{padding:12px}.backupSummary strong{font-size:1rem}.backupSummary small{font-size:.76rem}}
